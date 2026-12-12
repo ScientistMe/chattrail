@@ -51,7 +51,8 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Repo pubblico creato e pushato (2026-12-12): https://github.com/ScientistMe/chattrail — commit firmati "Reeo" con email noreply GitHub (config locale al repo); CI verde su macOS/Linux/Windows
 - ✅ Fix emerso dalla CI Windows: i percorsi workspace mantengono il proprio formato (POSIX/win32) su ogni OS
 - ✅ **v0.1.0 pubblicata sul VS Code Marketplace** (2026-12-12) — https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail
-- ❗ Open VSX: token rifiutato ("Invalid access token") → l'utente rigenera `OVSX_PAT`, poi rilancio Release (workflow_dispatch, tag v0.1.0)
+- ✅ **v0.1.0 pubblicata su Open VSX** (2026-12-12, namespace `danieleciattaglia` creato; primo token invalido, rigenerato) — in attesa di comparire pubblicamente (controlli Open VSX) · GitHub Release v0.1.0 con VSIX
+- ⏳ v0.1.1: include fix icona activity bar (la 0.1.0 pubblicata ha l'icona vuota)
 - ✅ Workflow release ripetibile (`--skip-duplicate`, workflow_dispatch) · fix icona activity bar (`media/chattrail.svg`)
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
 
