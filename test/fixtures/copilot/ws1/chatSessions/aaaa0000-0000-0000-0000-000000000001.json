@@ -1,0 +1,4 @@
+{"version":3,"sessionId":"aaaa0000-0000-0000-0000-000000000001","creationDate":1764900000000,"lastMessageDate":1764900060000,"requests":[
+ {"requestId":"r1","timestamp":1764900000000,"modelId":"copilot/gpt-4.1","message":{"text":"How do I debounce in React?"},
+  "response":[{"value":"Use `useEffect` with a timer:\n\n```tsx\nuseEffect(() => {});\n```"},{"kind":"toolInvocationSerialized","toolId":"search","pastTenseMessage":{"value":"Searched codebase"}},{"kind":"textEditGroup","uri":{"fsPath":"/work/mobile/src/a.tsx","path":"/work/mobile/src/a.tsx"},"edits":[]}]}
+]}

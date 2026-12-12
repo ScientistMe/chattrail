@@ -1,0 +1,1006 @@
+{
+  "name": "chattrail",
+  "displayName": "ChatTrail",
+  "description": "%ext.desc%",
+  "version": "0.1.0",
+  "publisher": "danieleciattaglia",
+  "license": "MIT",
+  "author": "Reeo",
+  "homepage": "https://github.com/ScientistMe/chattrail#readme",
+  "bugs": {
+    "url": "https://github.com/ScientistMe/chattrail/issues"
+  },
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "codex",
+    "copilot",
+    "chat history",
+    "sessions",
+    "resume",
+    "ai"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ScientistMe/chattrail.git"
+  },
+  "main": "./dist/extension.js",
+  "l10n": "./l10n",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Resume via CLI and command execution are disabled in untrusted workspaces."
+    }
+  },
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "chattrail",
+          "title": "%view.container%",
+          "icon": "media/chattrail.svg"
+        }
+      ]
+    },
+    "views": {
+      "chattrail": [
+        {
+          "id": "chattrail.sessions",
+          "name": "%view.sessions%",
+          "icon": "media/chattrail.svg",
+          "contextualTitle": "ChatTrail"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "chattrail.sessions",
+        "contents": "%welcome.empty%"
+      }
+    ],
+    "commands": [
+      {
+        "command": "chattrail.search",
+        "title": "%cmd.search%",
+        "category": "ChatTrail",
+        "icon": "$(search)"
+      },
+      {
+        "command": "chattrail.searchAnnotations",
+        "title": "%cmd.searchAnnotations%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.goToFavorite",
+        "title": "%cmd.goToFavorite%",
+        "category": "ChatTrail",
+        "icon": "$(star-full)"
+      },
+      {
+        "command": "chattrail.quickFilter",
+        "title": "%cmd.quickFilter%",
+        "category": "ChatTrail",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "chattrail.filterContains",
+        "title": "%cmd.filterContains%",
+        "category": "ChatTrail",
+        "icon": "$(text-size)"
+      },
+      {
+        "command": "chattrail.clearFilters",
+        "title": "%cmd.clearFilters%",
+        "category": "ChatTrail",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "chattrail.groupBy",
+        "title": "%cmd.groupBy%",
+        "category": "ChatTrail",
+        "icon": "$(group-by-ref-type)"
+      },
+      {
+        "command": "chattrail.configureSort",
+        "title": "%cmd.configureSort%",
+        "category": "ChatTrail",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "chattrail.saveSmartFolder",
+        "title": "%cmd.saveSmartFolder%",
+        "category": "ChatTrail",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "chattrail.toggleScope",
+        "title": "%cmd.toggleScope%",
+        "category": "ChatTrail",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "chattrail.refresh",
+        "title": "%cmd.refresh%",
+        "category": "ChatTrail",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "chattrail.rebuildIndex",
+        "title": "%cmd.rebuildIndex%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.openSession",
+        "title": "%cmd.openSession%",
+        "category": "ChatTrail",
+        "icon": "$(book)"
+      },
+      {
+        "command": "chattrail.resume",
+        "title": "%cmd.resume%",
+        "category": "ChatTrail",
+        "icon": "$(play)"
+      },
+      {
+        "command": "chattrail.resumeWith",
+        "title": "%cmd.resumeWith%",
+        "category": "ChatTrail",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "chattrail.resumeFromTurn",
+        "title": "%cmd.resumeFromTurn%",
+        "category": "ChatTrail",
+        "icon": "$(debug-step-back)"
+      },
+      {
+        "command": "chattrail.resumeTogether",
+        "title": "%cmd.resumeTogether%",
+        "category": "ChatTrail",
+        "icon": "$(combine)"
+      },
+      {
+        "command": "chattrail.copyResumeCommand",
+        "title": "%cmd.copyResumeCommand%",
+        "category": "ChatTrail",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "chattrail.copyContextPack",
+        "title": "%cmd.copyContextPack%",
+        "category": "ChatTrail",
+        "icon": "$(clippy)"
+      },
+      {
+        "command": "chattrail.toggleFavorite",
+        "title": "%cmd.toggleFavorite%",
+        "category": "ChatTrail",
+        "icon": "$(star-empty)"
+      },
+      {
+        "command": "chattrail.unfavorite",
+        "title": "%cmd.unfavorite%",
+        "category": "ChatTrail",
+        "icon": "$(star-full)"
+      },
+      {
+        "command": "chattrail.togglePin",
+        "title": "%cmd.togglePin%",
+        "category": "ChatTrail",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "chattrail.setStatus",
+        "title": "%cmd.setStatus%",
+        "category": "ChatTrail",
+        "icon": "$(pass)"
+      },
+      {
+        "command": "chattrail.setColor",
+        "title": "%cmd.setColor%",
+        "category": "ChatTrail",
+        "icon": "$(symbol-color)"
+      },
+      {
+        "command": "chattrail.addTag",
+        "title": "%cmd.addTag%",
+        "category": "ChatTrail",
+        "icon": "$(tag)"
+      },
+      {
+        "command": "chattrail.removeTag",
+        "title": "%cmd.removeTag%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.manageTags",
+        "title": "%cmd.manageTags%",
+        "category": "ChatTrail",
+        "icon": "$(tag)"
+      },
+      {
+        "command": "chattrail.tagActiveSession",
+        "title": "%cmd.tagActiveSession%",
+        "category": "ChatTrail",
+        "icon": "$(tag)"
+      },
+      {
+        "command": "chattrail.moveToFolder",
+        "title": "%cmd.moveToFolder%",
+        "category": "ChatTrail",
+        "icon": "$(folder)"
+      },
+      {
+        "command": "chattrail.createFolder",
+        "title": "%cmd.createFolder%",
+        "category": "ChatTrail",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "chattrail.renameFolder",
+        "title": "%cmd.renameFolder%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.deleteFolder",
+        "title": "%cmd.deleteFolder%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.setFolderStyle",
+        "title": "%cmd.setFolderStyle%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.exportFolder",
+        "title": "%cmd.exportFolder%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.linkSession",
+        "title": "%cmd.linkSession%",
+        "category": "ChatTrail",
+        "icon": "$(link)"
+      },
+      {
+        "command": "chattrail.editDescription",
+        "title": "%cmd.editDescription%",
+        "category": "ChatTrail",
+        "icon": "$(note)"
+      },
+      {
+        "command": "chattrail.rename",
+        "title": "%cmd.rename%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.regenerateTitle",
+        "title": "%cmd.regenerateTitle%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.hideSession",
+        "title": "%cmd.hideSession%",
+        "category": "ChatTrail",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "chattrail.unhideSession",
+        "title": "%cmd.unhideSession%",
+        "category": "ChatTrail",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "chattrail.revealSource",
+        "title": "%cmd.revealSource%",
+        "category": "ChatTrail",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "chattrail.archiveStats",
+        "title": "%cmd.archiveStats%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.deleteArchivedCopy",
+        "title": "%cmd.deleteArchivedCopy%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.exportMarkdown",
+        "title": "%cmd.exportMarkdown%",
+        "category": "ChatTrail",
+        "icon": "$(markdown)"
+      },
+      {
+        "command": "chattrail.exportMetadata",
+        "title": "%cmd.exportMetadata%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.importMetadata",
+        "title": "%cmd.importMetadata%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.showOutput",
+        "title": "%cmd.showOutput%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.openDataFolder",
+        "title": "%cmd.openDataFolder%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.detectSources",
+        "title": "%cmd.detectSources%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.exportDiagnostics",
+        "title": "%cmd.exportDiagnostics%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.sessionClick",
+        "title": "%cmd.sessionClick%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.loadMore",
+        "title": "%cmd.loadMore%",
+        "category": "ChatTrail"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "chattrail.search",
+          "group": "navigation@1",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.quickFilter",
+          "group": "navigation@2",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.clearFilters",
+          "group": "navigation@3",
+          "when": "view == chattrail.sessions && chattrail.filtered"
+        },
+        {
+          "command": "chattrail.groupBy",
+          "group": "navigation@4",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.createFolder",
+          "group": "navigation@5",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.toggleScope",
+          "group": "navigation@6",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.configureSort",
+          "group": "1_view@1",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.refresh",
+          "group": "1_view@2",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.filterContains",
+          "group": "1_view@3",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.saveSmartFolder",
+          "group": "1_view@4",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.manageTags",
+          "group": "2_org@1",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.goToFavorite",
+          "group": "2_org@2",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.searchAnnotations",
+          "group": "2_org@3",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.exportMetadata",
+          "group": "3_data@1",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.importMetadata",
+          "group": "3_data@2",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.archiveStats",
+          "group": "3_data@3",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.detectSources",
+          "group": "4_maint@1",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.rebuildIndex",
+          "group": "4_maint@2",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.showOutput",
+          "group": "4_maint@3",
+          "when": "view == chattrail.sessions"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "chattrail.resume",
+          "group": "inline@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.toggleFavorite",
+          "group": "inline@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session(?!.*;fav)/"
+        },
+        {
+          "command": "chattrail.unfavorite",
+          "group": "inline@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/ && viewItem =~ /;fav/"
+        },
+        {
+          "command": "chattrail.resume",
+          "group": "1_resume@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.resumeWith",
+          "group": "1_resume@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.resumeFromTurn",
+          "group": "1_resume@3",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.copyResumeCommand",
+          "group": "1_resume@4",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/ && viewItem =~ /;cli/"
+        },
+        {
+          "command": "chattrail.openSession",
+          "group": "2_open@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.revealSource",
+          "group": "2_open@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.toggleFavorite",
+          "group": "3_mark@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.togglePin",
+          "group": "3_mark@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.setStatus",
+          "group": "3_mark@3",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.setColor",
+          "group": "3_mark@4",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.addTag",
+          "group": "4_org@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.removeTag",
+          "group": "4_org@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.moveToFolder",
+          "group": "4_org@3",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.linkSession",
+          "group": "4_org@4",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.editDescription",
+          "group": "4_org@5",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.rename",
+          "group": "4_org@6",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.regenerateTitle",
+          "group": "4_org@7",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.exportMarkdown",
+          "group": "5_export@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.copyContextPack",
+          "group": "5_export@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.resumeTogether",
+          "group": "5_export@3",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.deleteArchivedCopy",
+          "group": "6_archive@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.hideSession",
+          "group": "6_archive@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.createFolder",
+          "group": "1_folder@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^(folder|foldersRoot)$/"
+        },
+        {
+          "command": "chattrail.renameFolder",
+          "group": "1_folder@2",
+          "when": "view == chattrail.sessions && viewItem == folder"
+        },
+        {
+          "command": "chattrail.setFolderStyle",
+          "group": "1_folder@3",
+          "when": "view == chattrail.sessions && viewItem == folder"
+        },
+        {
+          "command": "chattrail.deleteFolder",
+          "group": "1_folder@9",
+          "when": "view == chattrail.sessions && viewItem =~ /folder|smartFolder/"
+        },
+        {
+          "command": "chattrail.resumeTogether",
+          "group": "2_folder@1",
+          "when": "view == chattrail.sessions && viewItem =~ /folder|smartFolder/"
+        },
+        {
+          "command": "chattrail.exportFolder",
+          "group": "2_folder@2",
+          "when": "view == chattrail.sessions && viewItem =~ /folder|smartFolder/"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "chattrail.deleteArchivedCopy",
+          "when": "false"
+        },
+        {
+          "command": "chattrail.deleteFolder",
+          "when": "false"
+        },
+        {
+          "command": "chattrail.exportFolder",
+          "when": "false"
+        },
+        {
+          "command": "chattrail.loadMore",
+          "when": "false"
+        },
+        {
+          "command": "chattrail.renameFolder",
+          "when": "false"
+        },
+        {
+          "command": "chattrail.sessionClick",
+          "when": "false"
+        },
+        {
+          "command": "chattrail.setFolderStyle",
+          "when": "false"
+        },
+        {
+          "command": "chattrail.unfavorite",
+          "when": "false"
+        },
+        {
+          "command": "chattrail.unhideSession",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "chattrail.resume",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "focusedView == chattrail.sessions"
+      },
+      {
+        "command": "chattrail.rename",
+        "key": "f2",
+        "when": "focusedView == chattrail.sessions"
+      },
+      {
+        "command": "chattrail.search",
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f"
+      }
+    ],
+    "configuration": {
+      "title": "ChatTrail",
+      "properties": {
+        "chattrail.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.enabled%"
+        },
+        "chattrail.scope": {
+          "type": "string",
+          "default": "workspace",
+          "markdownDescription": "%cfg.scope%",
+          "enum": [
+            "workspace",
+            "all"
+          ]
+        },
+        "chattrail.maxLineLengthChars": {
+          "type": "number",
+          "default": 1000000,
+          "markdownDescription": "%cfg.maxLineLengthChars%"
+        },
+        "chattrail.maxSessions": {
+          "type": "number",
+          "default": 0,
+          "markdownDescription": "%cfg.maxSessions%"
+        },
+        "chattrail.oldestSessionDate": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%cfg.oldestSessionDate%"
+        },
+        "chattrail.sessionRetentionDays": {
+          "type": "number",
+          "default": 0,
+          "markdownDescription": "%cfg.sessionRetentionDays%"
+        },
+        "chattrail.sessions.pageSize": {
+          "type": "number",
+          "default": 200,
+          "markdownDescription": "%cfg.sessions.pageSize%"
+        },
+        "chattrail.sessions.doubleClickAction": {
+          "type": "string",
+          "default": "reader",
+          "markdownDescription": "%cfg.sessions.doubleClickAction%",
+          "enum": [
+            "reader",
+            "resume"
+          ]
+        },
+        "chattrail.folders.allowMultiple": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%cfg.folders.allowMultiple%"
+        },
+        "chattrail.activeSessionWindowMinutes": {
+          "type": "number",
+          "default": 120,
+          "markdownDescription": "%cfg.activeSessionWindowMinutes%"
+        },
+        "chattrail.workItemPattern": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%cfg.workItemPattern%"
+        },
+        "chattrail.resume.strategyOrder": {
+          "type": "array",
+          "default": [
+            "native",
+            "cli",
+            "newChatWithContext",
+            "clipboard"
+          ],
+          "markdownDescription": "%cfg.resume.strategyOrder%"
+        },
+        "chattrail.resume.autoSend": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%cfg.resume.autoSend%"
+        },
+        "chattrail.resume.previewPack": {
+          "type": "string",
+          "default": "cross-tool",
+          "markdownDescription": "%cfg.resume.previewPack%",
+          "enum": [
+            "always",
+            "cross-tool",
+            "never"
+          ]
+        },
+        "chattrail.resume.packProfile": {
+          "type": "string",
+          "default": "balanced",
+          "markdownDescription": "%cfg.resume.packProfile%",
+          "enum": [
+            "minimal",
+            "balanced",
+            "full"
+          ]
+        },
+        "chattrail.resume.packLocation": {
+          "type": "string",
+          "default": "storage",
+          "markdownDescription": "%cfg.resume.packLocation%",
+          "enum": [
+            "storage",
+            "workspace",
+            "temp"
+          ]
+        },
+        "chattrail.resume.attachFiles": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.resume.attachFiles%"
+        },
+        "chattrail.resume.inheritMetadata": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.resume.inheritMetadata%"
+        },
+        "chattrail.resume.recipes": {
+          "type": "object",
+          "default": {},
+          "markdownDescription": "%cfg.resume.recipes%",
+          "scope": "machine"
+        },
+        "chattrail.resume.cliPaths": {
+          "type": "object",
+          "default": {},
+          "markdownDescription": "%cfg.resume.cliPaths%",
+          "scope": "machine"
+        },
+        "chattrail.redaction.patterns": {
+          "type": "array",
+          "default": [],
+          "markdownDescription": "%cfg.redaction.patterns%"
+        },
+        "chattrail.archive.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.archive.enabled%"
+        },
+        "chattrail.archive.maxAgeDays": {
+          "type": "number",
+          "default": 0,
+          "markdownDescription": "%cfg.archive.maxAgeDays%"
+        },
+        "chattrail.archive.maxSizeMB": {
+          "type": "number",
+          "default": 0,
+          "markdownDescription": "%cfg.archive.maxSizeMB%"
+        },
+        "chattrail.sharedDataDir": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%cfg.sharedDataDir%",
+          "scope": "machine"
+        },
+        "chattrail.logLevel": {
+          "type": "string",
+          "default": "INFO",
+          "markdownDescription": "%cfg.logLevel%",
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARN",
+            "ERROR"
+          ]
+        },
+        "chattrail.sources.claude.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.src.claude%"
+        },
+        "chattrail.sources.claude.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.srcpath.claude%"
+        },
+        "chattrail.sources.codex.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.src.codex%"
+        },
+        "chattrail.sources.codex.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.srcpath.codex%"
+        },
+        "chattrail.sources.copilot.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.src.copilot%"
+        },
+        "chattrail.sources.copilot.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.srcpath.copilot%"
+        },
+        "chattrail.sources.continue.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.src.continue%"
+        },
+        "chattrail.sources.continue.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.srcpath.continue%"
+        },
+        "chattrail.sources.cline.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.src.cline%"
+        },
+        "chattrail.sources.cline.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.srcpath.cline%"
+        },
+        "chattrail.sources.roo.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.src.roo%"
+        },
+        "chattrail.sources.roo.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.srcpath.roo%"
+        },
+        "chattrail.sources.kilo.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.src.kilo%"
+        },
+        "chattrail.sources.kilo.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.srcpath.kilo%"
+        }
+      }
+    },
+    "walkthroughs": [
+      {
+        "id": "chattrail.start",
+        "title": "%walk.title%",
+        "description": "%walk.desc%",
+        "steps": [
+          {
+            "id": "s1",
+            "title": "%walk.s1%",
+            "description": "%walk.s1d%",
+            "media": {
+              "markdown": "media/walkthrough.md"
+            }
+          },
+          {
+            "id": "s2",
+            "title": "%walk.s2%",
+            "description": "%walk.s2d%",
+            "media": {
+              "markdown": "media/walkthrough.md"
+            }
+          },
+          {
+            "id": "s3",
+            "title": "%walk.s3%",
+            "description": "%walk.s3d%",
+            "media": {
+              "markdown": "media/walkthrough.md"
+            }
+          },
+          {
+            "id": "s4",
+            "title": "%walk.s4%",
+            "description": "%walk.s4d%",
+            "media": {
+              "markdown": "media/walkthrough.md"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "lint": "eslint src test",
+    "gen": "python3 scripts/gen-manifest.py",
+    "package": "npm run build -- --production && vsce package --no-dependencies",
+    "publish:vsce": "vsce publish --no-dependencies",
+    "publish:ovsx": "ovsx publish *.vsix",
+    "test:integration": "npm run build && node scripts/run-integration.mjs"
+  },
+  "devDependencies": {
+    "@types/dompurify": "^3.0.5",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.20.8",
+    "@types/sql.js": "^1.16.1",
+    "@types/vscode": "^1.101.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.1",
+    "markdown-it": "^15.0.3",
+    "sql.js": "^1.17.0",
+    "zod": "^4.6.7"
+  }
+}

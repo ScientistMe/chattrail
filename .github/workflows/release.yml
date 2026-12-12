@@ -1,0 +1,25 @@
+name: Release
+on:
+  push: { tags: ['v*'] }
+permissions: { contents: write }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build -- --production
+      - run: npx vsce package --no-dependencies -o chattrail-${{ github.ref_name }}.vsix
+      - name: Publish to VS Code Marketplace
+        if: ${{ env.VSCE_PAT != '' }}
+        run: npx vsce publish --no-dependencies --packagePath chattrail-${{ github.ref_name }}.vsix
+        env: { VSCE_PAT: '${{ secrets.VSCE_PAT }}' }
+      - name: Publish to Open VSX
+        if: ${{ env.OVSX_PAT != '' }}
+        run: npx ovsx publish chattrail-${{ github.ref_name }}.vsix
+        env: { OVSX_PAT: '${{ secrets.OVSX_PAT }}' }
+      - uses: softprops/action-gh-release@v2
+        with: { files: 'chattrail-*.vsix', generate_release_notes: true }

@@ -1,0 +1,280 @@
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { AdapterRegistry } from '../../src/adapters/registry';
+import { readJsonl } from '../../src/adapters/adapter';
+import { modelDisplayName } from '../../src/core/util';
+import { Indexer } from '../../src/indexer/indexer';
+import { buildContextPack } from '../../src/resume/contextPack';
+import { redactSecrets } from '../../src/resume/redaction';
+import { commandLine, mergeRecipes, quoteArg, substitute } from '../../src/resume/recipes';
+import { MetadataService } from '../../src/services/metadataService';
+import { ftsMatch, parseQuery } from '../../src/services/query';
+import { SearchService } from '../../src/services/searchService';
+import { migrate } from '../../src/storage/migrations';
+import { Repository } from '../../src/storage/repository';
+import { openDatabase } from '../../src/storage/sqlDriver';
+
+const FX = path.join(__dirname, '..', 'fixtures');
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'chattrail-test-'));
+
+async function setup() {
+  const db = await openDatabase(':memory:');
+  migrate(db);
+  const repo = new Repository(db);
+  const dir = tmp();
+  const reg = new AdapterRegistry();
+  const roots: Record<string, string> = { claude: 'claude', codex: 'codex', copilot: 'copilot', continue: 'continue/sessions', cline: 'cline/tasks' };
+  const indexer = new Indexer(repo, reg, () => ({
+    enabled: (id) => id in roots,
+    options: (id) => ({ pathOverride: path.join(FX, roots[id] ?? 'none'), maxLineLengthChars: 1_000_000 }),
+    archiveEnabled: true,
+  }), path.join(dir, 'archive'));
+  const meta = new MetadataService(repo, dir, (id) => repo.getRow(id)?.title ?? id);
+  meta.load();
+  const search = new SearchService(repo, meta, () => repo.listRows());
+  return { db, repo, indexer, meta, search, dir };
+}
+
+function hashTree(dir: string): string {
+  const h = crypto.createHash('sha256');
+  const walk = (d: string) => fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).forEach((e) => {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p);
+    else h.update(p).update(fs.readFileSync(p));
+  });
+  walk(dir);
+  return h.digest('hex');
+}
+
+describe('indexing pipeline', () => {
+  it('indexes all fixtures read-only (NFR-SEC-001) and incrementally', async () => {
+    const before = hashTree(FX);
+    const { repo, indexer } = await setup();
+    await indexer.runFull();
+    expect(hashTree(FX)).toBe(before);
+    const rows = repo.listRows();
+    expect(rows.map((r) => r.source).sort()).toEqual(['claude', 'cline', 'codex', 'continue', 'copilot', 'copilot']);
+    expect(rows[0]!.updatedAt >= rows[rows.length - 1]!.updatedAt).toBe(true);
+    // second pass parses nothing
+    let parsed = 0;
+    indexer.on('sessionIndexed', () => parsed++);
+    await indexer.runFull();
+    expect(parsed).toBe(0);
+    expect(indexer.archiveStats().sessions).toBe(6);
+  });
+
+  it('keeps sessions deleted at the source as archived-only (FR-SES-081)', async () => {
+    const work = tmp();
+    fs.cpSync(path.join(FX, 'claude'), work, { recursive: true });
+    const db = await openDatabase(':memory:');
+    migrate(db);
+    const repo = new Repository(db);
+    const idx = new Indexer(repo, new AdapterRegistry(), () => ({
+      enabled: (id) => id === 'claude',
+      options: () => ({ pathOverride: work, maxLineLengthChars: 1e6 }),
+      archiveEnabled: true,
+    }), path.join(work, '..', path.basename(work) + '-archive'));
+    await idx.runFull();
+    fs.rmSync(path.join(work, 'projects', '-work-api', '11111111-aaaa-bbbb-cccc-000000000001.jsonl'));
+    await idx.runFull();
+    const row = repo.getRow('claude:11111111-aaaa-bbbb-cccc-000000000001')!;
+    expect(row.flags.isArchivedOnly).toBe(true);
+    expect(repo.getTurns(row.id).length).toBe(3);
+    // rebuild index restores from archive
+    repo.clearDerived();
+    await idx.runFull();
+    expect(repo.getRow(row.id)?.flags.isArchivedOnly).toBe(true);
+  });
+});
+
+describe('search', () => {
+  let s: Awaited<ReturnType<typeof setup>>;
+  beforeEach(async () => {
+    s = await setup();
+    await s.indexer.runFull();
+  });
+  it('full-text with BM25, phrases, negation, prefix', () => {
+    expect(s.db.hasFts5).toBe(true);
+    const r = s.search.search('backoff jitter');
+    expect(r.results[0]?.sessionId).toBe('claude:11111111-aaaa-bbbb-cccc-000000000001');
+    expect(s.search.search('"exponential backoff"').results.length).toBeGreaterThan(0);
+    expect(s.search.search('backoff -jitter').results.filter((x) => x.label === 'R1')).toHaveLength(0);
+    expect(s.search.search('backoff').results.some((x) => x.label === 'R1')).toBe(true);
+    expect(s.search.search('expon*').results.length).toBeGreaterThan(0);
+    expect(s.search.search('debounce source:copilot').results.every((x) => x.sessionId.startsWith('copilot:'))).toBe(true);
+  });
+  it('regex search with snippets', () => {
+    const r = s.search.search('/TS\\d{4}/');
+    expect(r.results.length).toBe(0); // command output is not indexed text
+    const r2 = s.search.search('/fake\\s+timers/i');
+    expect(r2.results[0]?.snippet).toContain('«fake timers»');
+  });
+  it('role filter and hidden turns are excluded (FR-RDR-009)', () => {
+    const id = 'claude:11111111-aaaa-bbbb-cccc-000000000001';
+    expect(s.search.search('backoff role:prompt').results.some((x) => x.where === 'turn')).toBe(true);
+    s.meta.update(id, (m) => (m.removedTurns = [0]));
+    expect(s.search.search('backoff role:prompt').results.filter((x) => x.where === 'turn')).toHaveLength(0);
+  });
+  it('metadata (description/annotations) is searchable', () => {
+    const id = 'codex:019b0000-0000-7000-8000-000000000001';
+    s.meta.update(id, (m) => (m.description = 'Investigated ECONNREFUSED on port 5432'));
+    expect(s.search.search('ECONNREFUSED').results[0]?.sessionId).toBe(id);
+  });
+});
+
+describe('query parser', () => {
+  it('parses fields, phrases, negation, OR, regex', () => {
+    const q = parseQuery('tag:Auth source:claude is:fav -is:archived status:revisit after:2026-11-01 ws:api "exact phrase" -skip foo* a OR b /re+/i');
+    expect(q.tags).toEqual(['auth']);
+    expect(q.sources).toEqual(['claude']);
+    expect(q.is).toEqual(['fav']);
+    expect(q.notIs).toEqual(['archived']);
+    expect(q.after).toBe('2026-11-01');
+    expect(q.regex?.source).toBe('re+');
+    expect(q.terms.map((t) => t.text)).toEqual(['exact phrase', 'skip', 'foo', 'b']); // 'a' is a stop word
+    expect(ftsMatch(q.terms)).toBe('"exact phrase" AND ("foo"* OR "b") NOT "skip"');
+  });
+  it('escapes quotes in FTS terms', () => {
+    expect(ftsMatch(parseQuery('say"hi').terms)).toBe('"say""hi"');
+  });
+});
+
+describe('metadata', () => {
+  it('round-trips export/import and mirrors to JSON', async () => {
+    const { meta, dir, repo } = await setup();
+    const f = meta.ensureFolderPath('Clients/ACME/Login');
+    meta.update('x:1', (m) => {
+      m.tags = ['#Auth', 'decision ', 'auth'];
+      m.folderIds = [f.id];
+      m.favorite = true;
+    });
+    expect(meta.get('x:1').tags).toEqual(['auth', 'decision']);
+    expect(meta.folderPath(f.id)).toBe('Clients/ACME/Login');
+    const exp = meta.exportData();
+    meta.flush();
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf8')).metadata).toHaveLength(1);
+    // fresh DB restores from mirror (TR-DB-020)
+    const db2 = await openDatabase(':memory:');
+    migrate(db2);
+    const m2 = new MetadataService(new Repository(db2), dir, () => '');
+    m2.load();
+    expect(m2.exportData().metadata).toEqual(exp.metadata);
+    expect(m2.exportData().folders).toEqual(exp.folders);
+    void repo;
+  });
+  it('deleting a folder unlinks sessions and prevents cycles', async () => {
+    const { meta } = await setup();
+    const a = meta.createFolder('A');
+    const b = meta.createFolder('B', a.id);
+    meta.moveToFolder(['s:1'], b.id, false);
+    expect(() => meta.saveFolder({ ...a, parentId: b.id })).toThrow();
+    meta.deleteFolder(a.id);
+    expect(meta.get('s:1').folderIds).toEqual([]);
+    expect(meta.getFolders()).toHaveLength(0);
+  });
+  it('links are bidirectional; tag rename/merge', async () => {
+    const { meta } = await setup();
+    meta.link('a', 'b', 'same bug');
+    expect(meta.get('b').links[0]).toEqual({ sessionId: 'a', note: 'same bug' });
+    meta.update('a', (m) => (m.tags = ['x', 'y']));
+    meta.renameTag('x', 'y');
+    expect(meta.get('a').tags).toEqual(['y']);
+  });
+});
+
+describe('context pack', () => {
+  it('builds sections, respects fromTurn, budget and redaction', async () => {
+    const s = await setup();
+    await s.indexer.runFull();
+    const id = 'claude:11111111-aaaa-bbbb-cccc-000000000001';
+    const session = s.repo.getSession(id)!;
+    s.meta.update(id, (m) => m.annotations.push({ id: 'n1', turnIndex: 1, text: 'check PUT idempotency', createdAt: '', updatedAt: '' }));
+    const pack = buildContextPack([{ session, meta: s.meta.get(id) }], { profile: 'balanced', redact: true, now: new Date('2026-12-11T09:12:00Z') });
+    expect(pack.markdown).toMatch(/^<!-- chattrail:resume:claude:11111111-aaaa-bbbb-cccc-000000000001:all:2026-12-11T09:12:00.000Z -->/);
+    expect(pack.markdown).toContain('## Decisions');
+    expect(pack.markdown).toContain('exponential backoff');
+    expect(pack.markdown).toContain('`src/http/client.ts` (edit)');
+    expect(pack.markdown).toContain('`npm test` → exit 1');
+    expect(pack.markdown).toContain('1. Use fake timers');
+    expect(pack.markdown).toContain('📝 R1: "check PUT idempotency"');
+    expect(pack.markdown).not.toContain('sk-ant-REDACTME');
+    expect(pack.redactions).toBeGreaterThan(0);
+    const small = buildContextPack([{ session, meta: s.meta.get(id), fromTurn: 0 }], { profile: 'minimal', maxInputTokens: 8000, redact: false });
+    expect(small.markdown).not.toContain('fake timers');
+    expect(small.markdown).toContain(':P1:');
+    expect(small.tokens).toBeLessThanOrEqual(Math.max(1500, 800));
+  });
+});
+
+describe('redaction', () => {
+  it('masks common secrets but keeps hashes and uuids', () => {
+    const txt = [
+      'AKIAIOSFODNN7EXAMPLE',
+      'ghp_abcdefghijklmnopqrstuvwxyz0123456789',
+      'postgres://user:s3cretpw@db:5432/app',
+      'password = "hunter2xyz"',
+      'commit 9fceb02d0ae598e95dc970b74767f19372d61af8',
+      'id 123e4567-e89b-12d3-a456-426614174000',
+    ].join('\n');
+    const r = redactSecrets(txt);
+    expect(r.text).not.toContain('AKIAIOSFODNN7EXAMPLE');
+    expect(r.text).not.toContain('ghp_');
+    expect(r.text).not.toContain('s3cretpw');
+    expect(r.text).not.toContain('hunter2xyz');
+    expect(r.text).toContain('9fceb02d0ae598e95dc970b74767f19372d61af8');
+    expect(r.text).toContain('123e4567-e89b-12d3-a456-426614174000');
+  });
+});
+
+describe('recipes', () => {
+  it('substitutes variables without shell concatenation', () => {
+    const r = mergeRecipes({ 'claude-cli': { binary: ['claude2'] } });
+    expect(r['claude-cli']!.binary).toEqual(['claude2']);
+    expect(r['claude-cli']!.cli?.args).toEqual(['--resume', '${sourceSessionId}']);
+    expect(substitute({ a: ['${x}', null, { q: '#file:${p} go' }] }, { x: '1', p: '/a b' })).toEqual({ a: ['1', null, { q: '#file:/a b go' }] });
+  });
+  it('quotes per shell (FR-RES-009)', () => {
+    expect(quoteArg("it's", 'posix')).toBe(`'it'\\''s'`);
+    expect(quoteArg("it's", 'powershell')).toBe(`'it''s'`);
+    expect(quoteArg('a b', 'cmd')).toBe('"a b"');
+    expect(commandLine('claude', ['--resume', 'abc'], '/My Proj', 'posix')).toBe(`cd '/My Proj' && claude --resume abc`);
+  });
+});
+
+describe('misc', () => {
+  it('normalizes model names', () => {
+    expect(modelDisplayName('claude-sonnet-4-6')).toBe('Claude Sonnet 4.6');
+    expect(modelDisplayName('claude-opus-5-5')).toBe('Claude Opus 5.5');
+    expect(modelDisplayName('claude-3-5-sonnet-20241022')).toBe('claude-3-5-sonnet-20241022');
+    expect(modelDisplayName('claude-haiku-4-5-20251001')).toBe('Claude Haiku 4.5');
+  });
+  it('JSONL reader tolerates corrupted/truncated lines (property-style)', async () => {
+    const dir = tmp();
+    const f = path.join(dir, 'x.jsonl');
+    for (let seed = 0; seed < 25; seed++) {
+      const lines = Array.from({ length: 40 }, (_, i) => JSON.stringify({ i, s: 'x'.repeat((i * 7 + seed) % 50) }));
+      const broken = lines.map((l, i) => ((i + seed) % 9 === 0 ? l.slice(0, l.length / 2) : l));
+      fs.writeFileSync(f, broken.join('\n'));
+      const warn: unknown[] = [];
+      const out = await readJsonl(f, 1e6, (w) => warn.push(w));
+      expect(out.length + warn.length).toBe(40);
+    }
+  });
+});
+
+describe('folder filter (FR-SES-023)', () => {
+  it('matches folder path segments by prefix, case-insensitive', async () => {
+    const { matchesRow } = await import('../../src/services/query');
+    const { emptyMetadata } = await import('../../src/core/model');
+    const m = { ...emptyMetadata('s:1'), folderIds: ['f1'] };
+    const ctx = { folderNames: () => ['clients/acme corp/login'] };
+    const row = { id: 's:1', source: 'claude', flags: {}, stats: {}, updatedAt: '2026-12-01T00:00:00Z', createdAt: '2026-12-01T00:00:00Z' } as never;
+    expect(matchesRow(row, m, parseQuery('folder:acme'), ctx)).toBe(true);
+    expect(matchesRow(row, m, parseQuery('folder:clients/acme'), ctx)).toBe(true);
+    expect(matchesRow(row, m, parseQuery('folder:Login'), ctx)).toBe(true);
+    expect(matchesRow(row, m, parseQuery('folder:corp'), ctx)).toBe(false);
+  });
+});

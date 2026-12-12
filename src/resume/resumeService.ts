@@ -1,0 +1,541 @@
+// Resume — sez. 9.3. Strategy selection, target detection, execution, verification, fallback and child linking.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+import { config, type Strategy } from '../core/config';
+import { Logger } from '../core/logger';
+import { type NormalizedSession, sourceLabel } from '../core/model';
+import { newId, samePath } from '../core/util';
+import type { Indexer } from '../indexer/indexer';
+import type { MetadataService } from '../services/metadataService';
+import type { Repository } from '../storage/repository';
+import { buildContextPack, type PackInput, type PackStrings } from './contextPack';
+import { commandLine, mergeRecipes, type Recipe, type ShellKind, substitute, type Vars } from './recipes';
+
+const log = new Logger('resume');
+const t = vscode.l10n.t;
+
+export interface ResumeOptions {
+  fromTurn?: number;
+  selectedTurns?: number[];
+  includeSessions?: string[];
+  extraInstruction?: string;
+  targetId?: string;
+  strategy?: Strategy;
+  fork?: boolean;
+}
+
+export interface TargetOption {
+  targetId: string;
+  strategy: Strategy;
+  label: string;
+  group: 'same' | 'other' | 'clipboard';
+  available: boolean;
+  reason?: string;
+  fix?: string;
+}
+
+interface PendingResume {
+  sessionId: string;
+  opts: ResumeOptions;
+  workspace: string;
+  expires: number;
+}
+
+const BUILTIN_BINARIES = new Set(['claude', 'codex', 'gemini', 'aider', 'cursor-agent', 'cline', 'q', 'copilot']);
+
+export function packStrings(): PackStrings {
+  return {
+    instruction: (tool, date, ws) =>
+      t('You are resuming a previous conversation held with {0} on {1}{2}. Read the context, do not repeat work already done, briefly confirm the current state and continue from "Next steps".',
+        tool, date, ws ? t(' in project `{0}`', ws) : ''),
+    instructionMulti: (n) =>
+      t('You are resuming work spread across {0} previous conversations. Read the context, do not repeat work already done, briefly confirm the current state and continue from "Next steps".', n),
+    sections: {
+      summary: t('Summary'), decisions: t('Decisions'), files: t('Files touched'), commands: t('Relevant commands'),
+      openErrors: t('Open problems'), next: t('Next steps'), notes: t('User notes'), lastTurns: t('Last turns (verbatim)'),
+      appendix: t('Appendix: full transcript'), sessions: t('Sessions'),
+    },
+    you: t('You'),
+    promptsOnlyBanner: t('Note: only the user prompts of this session are readable.'),
+  };
+}
+
+export class ResumeService {
+  private binCache = new Map<string, { path?: string; at: number }>();
+  private watchers: vscode.Disposable[] = [];
+
+  constructor(
+    private readonly ctx: vscode.ExtensionContext,
+    private readonly repo: Repository,
+    private readonly meta: MetadataService,
+    private readonly indexer: Indexer,
+  ) {
+    ctx.subscriptions.push(vscode.extensions.onDidChange(() => this.binCache.clear()));
+  }
+
+  recipes(): Record<string, Recipe> {
+    return mergeRecipes(config.recipes);
+  }
+
+  // ---------- detection (FR-RES-003) ----------
+  findBinary(names: string[]): string | undefined {
+    for (const name of names) {
+      const override = config.cliPaths[name];
+      if (override && fs.existsSync(override)) return override;
+      const hit = this.binCache.get(name);
+      if (hit && Date.now() - hit.at < 60_000) {
+        if (hit.path) return hit.path;
+        continue;
+      }
+      const dirs = (process.env.PATH ?? '').split(path.delimiter).concat(
+        [path.join(os.homedir(), '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin', path.join(os.homedir(), '.npm-global', 'bin'), path.join(os.homedir(), '.claude', 'local')],
+      );
+      const exts = process.platform === 'win32' ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').concat(['']) : [''];
+      let found: string | undefined;
+      outer: for (const d of dirs) {
+        if (!d) continue;
+        for (const e of exts) {
+          const p = path.join(d, name + e.toLowerCase());
+          try {
+            fs.accessSync(p, fs.constants.X_OK);
+            if (fs.statSync(p).isFile()) {
+              found = p;
+              break outer;
+            }
+          } catch {
+            /* next */
+          }
+        }
+      }
+      this.binCache.set(name, { path: found, at: Date.now() });
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  private extInstalled(id?: string): boolean {
+    return !id || !!vscode.extensions.getExtension(id);
+  }
+
+  /** All target/strategy combinations for a session, available or not (FR-RES-002). */
+  options(s: NormalizedSession | { source: string; flags: { isArchivedOnly: boolean }; workspace?: { path: string } }): TargetOption[] {
+    const out: TargetOption[] = [];
+    const trusted = vscode.workspace.isTrusted;
+    for (const [id, r] of Object.entries(this.recipes())) {
+      const same = r.sources.includes(s.source);
+      const extOk = this.extInstalled(r.requiresExtension);
+      const bin = r.binary ? this.findBinary(r.binary) : undefined;
+      const extReason = r.requiresExtension ? t('Install the extension {0}', r.requiresExtension) : undefined;
+      const binReason = r.binary ? t('CLI `{0}` not found in PATH (set chattrail.resume.cliPaths)', r.binary[0]!) : undefined;
+      if (same && r.native) {
+        const reason = s.flags.isArchivedOnly ? t('The original session was deleted by the tool (archived copy only)') : !extOk ? extReason : undefined;
+        out.push({ targetId: id, strategy: 'native', label: t('{0} — reopen this session', r.label), group: 'same', available: !reason, reason });
+      }
+      if (same && r.cli) {
+        const reason = s.flags.isArchivedOnly ? t('The original session was deleted by the tool (archived copy only)') : !trusted ? t('Disabled in untrusted workspaces') : !bin ? binReason : undefined;
+        out.push({ targetId: id, strategy: 'cli', label: t('{0} — resume in terminal', r.label), group: 'same', available: !reason, reason });
+      }
+      if (r.newChatWithContext) {
+        out.push({ targetId: id, strategy: 'newChatWithContext', label: t('{0} — new chat with context', r.label), group: same ? 'same' : 'other', available: extOk, reason: extOk ? undefined : extReason });
+      } else if (r.newChatCli) {
+        const reason = !trusted ? t('Disabled in untrusted workspaces') : !bin ? binReason : undefined;
+        out.push({ targetId: id, strategy: 'newChatWithContext', label: t('{0} — new session with context', r.label), group: same ? 'same' : 'other', available: !reason, reason });
+      }
+    }
+    out.push({ targetId: 'clipboard', strategy: 'clipboard', label: t('Copy Context Pack to clipboard'), group: 'clipboard', available: true });
+    return out;
+  }
+
+  /** FR-RES-002: first available strategy following strategyOrder, preferring the session's own tool. */
+  bestOption(s: NormalizedSession): TargetOption | undefined {
+    const opts = this.options(s).filter((o) => o.available);
+    for (const st of config.strategyOrder) {
+      const same = opts.find((o) => o.strategy === st && (o.group === 'same' || o.group === 'clipboard'));
+      if (same) return same;
+    }
+    return opts.find((o) => o.strategy === 'clipboard');
+  }
+
+  // ---------- packs ----------
+  packDir(): string {
+    const loc = config.packLocation;
+    const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (loc === 'workspace' && ws) return path.join(ws, '.chattrail', 'packs');
+    if (loc === 'temp') return path.join(os.tmpdir(), 'chattrail-packs');
+    return path.join(this.ctx.globalStorageUri.fsPath, 'packs');
+  }
+
+  /** FR-RES-054 cleanup of packs older than 14 days. */
+  cleanupPacks(): void {
+    const dir = this.packDir();
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      const p = path.join(dir, f);
+      try {
+        if (Date.now() - fs.statSync(p).mtimeMs > 14 * 86_400_000) fs.unlinkSync(p);
+      } catch {
+        /* */
+      }
+    }
+  }
+
+  buildPack(sessionIds: string[], o: ResumeOptions, crossTool: boolean, maxInputTokens?: number) {
+    const inputs: PackInput[] = [];
+    for (const id of sessionIds.slice(0, 30)) {
+      // FR-RES-041
+      const s = this.repo.getSession(id);
+      if (!s) continue;
+      inputs.push({ session: s, meta: this.meta.get(id), fromTurn: sessionIds.length === 1 ? o.fromTurn : undefined, selectedTurns: sessionIds.length === 1 ? o.selectedTurns : undefined });
+    }
+    if (!inputs.length) throw new Error(t('Session not found'));
+    return buildContextPack(inputs, {
+      profile: config.packProfile,
+      maxInputTokens,
+      redact: crossTool,
+      extraPatterns: config.redactionPatterns,
+      extraInstruction: o.extraInstruction,
+      strings: packStrings(),
+      locale: vscode.env.language,
+    });
+  }
+
+  writePack(markdown: string, sessionId: string): string {
+    const dir = this.packDir();
+    fs.mkdirSync(dir, { recursive: true });
+    if (config.packLocation === 'workspace') this.suggestGitignore();
+    const file = path.join(dir, `${sessionId.replace(/[^\w-]+/g, '_').slice(0, 60)}-${newId().slice(0, 6)}.pack.md`);
+    fs.writeFileSync(file, markdown);
+    return file;
+  }
+
+  private suggestGitignore(): void {
+    const ws = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!ws || this.ctx.workspaceState.get('chattrail.gitignoreAsked')) return;
+    void this.ctx.workspaceState.update('chattrail.gitignoreAsked', true);
+    void vscode.window.showInformationMessage(t('Add .chattrail/ to .gitignore?'), t('Add')).then((a) => {
+      if (a) fs.appendFileSync(path.join(ws, '.gitignore'), '\n.chattrail/\n');
+    });
+  }
+
+  // ---------- main entry ----------
+  async resume(sessionId: string, o: ResumeOptions = {}): Promise<void> {
+    const row = this.repo.getRow(sessionId);
+    if (!row) {
+      void vscode.window.showErrorMessage(t('Session not found'));
+      return;
+    }
+    const session = { ...row, turns: [] } as NormalizedSession;
+    const all = this.options(session);
+    let chosen: TargetOption | undefined;
+    if (o.targetId) chosen = all.find((x) => x.targetId === o.targetId && (!o.strategy || x.strategy === o.strategy) && x.available);
+    else if (o.fromTurn !== undefined || o.selectedTurns?.length || o.includeSessions?.length) {
+      chosen = await this.pickTarget(session, true);
+    } else chosen = this.bestOption(session);
+    if (!chosen) return;
+
+    // FR-RES-004: correct working folder for native/cli
+    if ((chosen.strategy === 'native' || chosen.strategy === 'cli') && row.workspace?.path) {
+      const open = vscode.workspace.workspaceFolders?.map((f) => f.uri.fsPath) ?? [];
+      if (!open.some((p) => samePath(p, row.workspace!.path)) && fs.existsSync(row.workspace.path)) {
+        const here = t('Open here');
+        const win = t('Open the folder in a new window and resume');
+        const pick = await vscode.window.showInformationMessage(
+          t('This session belongs to "{0}", which is not open in this window.', row.workspace.name),
+          { modal: true },
+          here,
+          win,
+        );
+        if (!pick) return;
+        if (pick === win) {
+          const pending: PendingResume = { sessionId, opts: { ...o, targetId: chosen.targetId, strategy: chosen.strategy }, workspace: row.workspace.path, expires: Date.now() + 120_000 };
+          await this.ctx.globalState.update('chattrail.pendingResume', pending);
+          await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(row.workspace.path), { forceNewWindow: true });
+          return;
+        }
+      }
+    }
+    await this.execute(sessionId, chosen, o, all);
+  }
+
+  /** Called on activation: run a resume scheduled by a previous window (FR-RES-004). */
+  async runPending(): Promise<void> {
+    const p = this.ctx.globalState.get<PendingResume>('chattrail.pendingResume');
+    if (!p) return;
+    const open = vscode.workspace.workspaceFolders?.map((f) => f.uri.fsPath) ?? [];
+    if (p.expires < Date.now()) {
+      await this.ctx.globalState.update('chattrail.pendingResume', undefined);
+      return;
+    }
+    if (!open.some((x) => samePath(x, p.workspace))) return;
+    await this.ctx.globalState.update('chattrail.pendingResume', undefined);
+    const all = this.options(this.repo.getRow(p.sessionId) ?? { source: '', flags: { isArchivedOnly: false } });
+    const chosen = all.find((x) => x.targetId === p.opts.targetId && x.strategy === p.opts.strategy);
+    if (chosen) await this.execute(p.sessionId, chosen, p.opts, all);
+  }
+
+  async pickTarget(session: { source: string; flags: { isArchivedOnly: boolean } }, contextOnly = false): Promise<TargetOption | undefined> {
+    const all = this.options(session).filter((o) => !contextOnly || o.strategy === 'newChatWithContext' || o.strategy === 'clipboard');
+    const groups: [TargetOption['group'], string][] = [
+      ['same', t('Same tool')],
+      ['other', t('Other installed tools')],
+      ['clipboard', t('Clipboard')],
+    ];
+    type Item = vscode.QuickPickItem & { opt?: TargetOption };
+    const items: Item[] = [];
+    for (const [g, label] of groups) {
+      const xs = all.filter((o) => o.group === g);
+      if (!xs.length) continue;
+      items.push({ label, kind: vscode.QuickPickItemKind.Separator });
+      for (const o of xs.sort((a, b) => Number(b.available) - Number(a.available))) {
+        items.push({
+          label: (o.available ? '$(play) ' : '$(circle-slash) ') + o.label,
+          detail: o.available ? undefined : o.reason,
+          opt: o.available ? o : undefined,
+        });
+      }
+    }
+    const pick = await vscode.window.showQuickPick(items, { title: t('Resume with…'), matchOnDetail: true });
+    if (pick && !pick.opt) {
+      void vscode.window.showWarningMessage(pick.detail ?? t('Not available'));
+      return undefined;
+    }
+    return pick?.opt;
+  }
+
+  private async execute(sessionId: string, chosen: TargetOption, o: ResumeOptions, all: TargetOption[]): Promise<void> {
+    const order = config.strategyOrder;
+    const startIdx = order.indexOf(chosen.strategy);
+    const chain = [chosen, ...all.filter((x) => x.available && x !== chosen && (x.group === 'same' || x.group === 'clipboard') && order.indexOf(x.strategy) > startIdx)];
+    let previousFailure: string | undefined;
+    for (const opt of chain) {
+      try {
+        const ok = await this.run(sessionId, opt, o);
+        if (ok === 'cancelled') return;
+        if (ok) {
+          this.record(sessionId, opt, true);
+          if (previousFailure) {
+            vscode.window.setStatusBarMessage(t('{0} failed, used: {1}', previousFailure, opt.label), 6000); // FR-RES-005 non-invasive
+          }
+          return;
+        }
+        previousFailure = opt.label;
+        this.record(sessionId, opt, false, 'verification failed');
+      } catch (e) {
+        previousFailure = opt.label;
+        log.warn('resume strategy failed', { target: opt.targetId, strategy: opt.strategy, error: (e as Error).message });
+        this.record(sessionId, opt, false, (e as Error).message);
+      }
+    }
+    void vscode.window.showErrorMessage(t('Resume failed: {0}', previousFailure ?? ''));
+  }
+
+  private record(sessionId: string, opt: TargetOption, ok: boolean, message?: string): void {
+    const at = new Date().toISOString();
+    this.meta.update(sessionId, (m) => {
+      m.resumeHistory.push({ at, targetId: opt.targetId, strategy: opt.strategy, ok, message });
+      m.resumeHistory = m.resumeHistory.slice(-50);
+      if (ok) m.lastResumedAt = at;
+    });
+  }
+
+  private vars(row: NonNullable<ReturnType<Repository['getRow']>>, extra: Vars = {}): Vars {
+    return {
+      sessionId: row.id,
+      sourceSessionId: row.sourceSessionId,
+      workspacePath: row.workspace?.path ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.homedir(),
+      model: row.models[0],
+      ...extra,
+    };
+  }
+
+  /** Returns true on success, false to try the next strategy, 'cancelled' if the user aborted. */
+  private async run(sessionId: string, opt: TargetOption, o: ResumeOptions): Promise<boolean | 'cancelled'> {
+    const row = this.repo.getRow(sessionId)!;
+    const recipe = this.recipes()[opt.targetId];
+    if (opt.strategy === 'native' && recipe?.native) {
+      const spec = substitute(recipe.native, this.vars(row));
+      const args = spec.args.map((a) => (a === '' ? undefined : a));
+      return this.runVerified(() => vscode.commands.executeCommand(spec.command, ...args), recipe.verify?.timeoutMs ?? 5000);
+    }
+    if (opt.strategy === 'cli' && recipe?.cli) {
+      const spec = substitute(o.fork && recipe.forkCli ? recipe.forkCli : recipe.cli, this.vars(row));
+      return this.runCli(recipe, spec.args, spec.cwd, `${t('Resume')}: ${row.title}`);
+    }
+    // context-based strategies
+    const ids = o.includeSessions?.length ? o.includeSessions : [sessionId];
+    const crossTool = opt.strategy === 'clipboard' || !recipe?.sources.includes(row.source);
+    let pack = this.buildPack(ids, o, crossTool);
+    const file = this.writePack(pack.markdown, sessionId);
+    const preview = config.previewPack;
+    if (preview === 'always' || (preview === 'cross-tool' && crossTool)) {
+      const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+      await vscode.window.showTextDocument(doc, { preview: false });
+      const send = opt.strategy === 'clipboard' ? t('Copy') : t('Send to {0}', recipe?.label ?? opt.targetId);
+      const msg = pack.redactions
+        ? t('Context Pack ready (~{0} tokens, {1} secrets redacted). Edit it if needed, then continue.', pack.tokens, pack.redactions)
+        : t('Context Pack ready (~{0} tokens). Edit it if needed, then continue.', pack.tokens);
+      const a = await vscode.window.showInformationMessage(msg, send, t('Cancel'));
+      if (a !== send) return 'cancelled';
+      if (doc.isDirty) await doc.save();
+      pack = { ...pack, markdown: fs.readFileSync(file, 'utf8') };
+    }
+    if (opt.strategy === 'clipboard') {
+      await vscode.env.clipboard.writeText(pack.markdown);
+      vscode.window.setStatusBarMessage(t('Context Pack copied to clipboard (~{0} tokens)', pack.tokens), 5000);
+      return true;
+    }
+    const instruction = o.extraInstruction ?? t('Read the attached context and continue the work.');
+    const vars = this.vars(row, { packPath: file, packUri: vscode.Uri.file(file).toString(), instruction, promptFileRef: `${recipe?.fileRefPrefix ?? '@'}${file}` });
+    this.watchChild(sessionId, file, pack.marker, o);
+    if (recipe?.newChatWithContext) {
+      const spec = substitute(recipe.newChatWithContext, vars);
+      const args = spec.args.map((a) => (a === '' ? undefined : a));
+      if (!recipe.newChatWithContext.args.length) {
+        // target has no prefill API: clipboard + focus (documented fallback)
+        await vscode.env.clipboard.writeText(pack.markdown);
+        await vscode.commands.executeCommand(spec.command);
+        void vscode.window.showInformationMessage(t('{0} opened. The Context Pack is in the clipboard: paste it into the chat.', recipe.label));
+        return true;
+      }
+      await vscode.commands.executeCommand(spec.command, ...args);
+      return true;
+    }
+    if (recipe?.newChatCli) {
+      const spec = substitute(recipe.newChatCli, vars);
+      return this.runCli(recipe, spec.args, spec.cwd, `${t('Resume')}: ${row.title}`);
+    }
+    return false;
+  }
+
+  /** FR-RES-005: success if a new tab/webview appears (or active tab changes) within the timeout. */
+  private async runVerified(fn: () => Thenable<unknown>, timeoutMs: number): Promise<boolean> {
+    const before = new Set(vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((x) => x.label + String(g.viewColumn))));
+    const activeBefore = vscode.window.tabGroups.activeTabGroup.activeTab?.label;
+    let changed = false;
+    const sub = vscode.window.tabGroups.onDidChangeTabs(() => (changed = true));
+    try {
+      await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs))]);
+      const deadline = Date.now() + Math.min(timeoutMs, 3000);
+      while (!changed && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+      const after = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((x) => x.label + String(g.viewColumn)));
+      return changed || after.some((x) => !before.has(x)) || vscode.window.tabGroups.activeTabGroup.activeTab?.label !== activeBefore;
+    } finally {
+      sub.dispose();
+    }
+  }
+
+  private async confirmBinary(bin: string, args: string[], cwd?: string): Promise<boolean> {
+    // FR-RES-023: non-builtin binaries need explicit confirmation the first time
+    const name = path.basename(bin).replace(/\.(exe|cmd|bat)$/i, '');
+    if (BUILTIN_BINARIES.has(name)) return true;
+    const allowed = this.ctx.globalState.get<string[]>('chattrail.allowedBinaries', []);
+    const line = commandLine(bin, args, cwd, 'posix');
+    if (allowed.includes(line)) return true;
+    const ok = t('Run');
+    const a = await vscode.window.showWarningMessage(t('A custom resume recipe wants to run:\n\n{0}', line), { modal: true }, ok);
+    if (a !== ok) return false;
+    await this.ctx.globalState.update('chattrail.allowedBinaries', [...allowed, line]);
+    return true;
+  }
+
+  private shellKind(): ShellKind {
+    const sh = (vscode.env.shell || '').toLowerCase();
+    if (sh.includes('pwsh') || sh.includes('powershell')) return 'powershell';
+    if (sh.endsWith('cmd.exe')) return 'cmd';
+    if (sh.includes('fish')) return 'fish';
+    return 'posix';
+  }
+
+  copyCommand(sessionId: string): string | undefined {
+    const row = this.repo.getRow(sessionId);
+    if (!row) return undefined;
+    for (const r of Object.values(this.recipes())) {
+      if (!r.sources.includes(row.source) || !r.cli || !r.binary) continue;
+      const spec = substitute(r.cli, this.vars(row));
+      return commandLine(r.binary[0]!, spec.args, spec.cwd, this.shellKind());
+    }
+    return undefined;
+  }
+
+  /** FR-RES-022: named integrated terminal; with shell integration, exit code != 0 within 3 s ⇒ fallback. */
+  private async runCli(recipe: Recipe, args: string[], cwd: string | undefined, name: string): Promise<boolean | 'cancelled'> {
+    if (!vscode.workspace.isTrusted) return false; // NFR-SEC-007
+    const bin = recipe.binary ? this.findBinary(recipe.binary) : undefined;
+    if (!bin) return false;
+    if (!(await this.confirmBinary(bin, args, cwd))) return 'cancelled';
+    const term = vscode.window.createTerminal({ name, cwd: cwd && fs.existsSync(cwd) ? cwd : undefined });
+    term.show();
+    const si = await new Promise<vscode.TerminalShellIntegration | undefined>((resolve) => {
+      if (term.shellIntegration) return resolve(term.shellIntegration);
+      const sub = vscode.window.onDidChangeTerminalShellIntegration((e) => {
+        if (e.terminal === term) {
+          sub.dispose();
+          resolve(e.shellIntegration);
+        }
+      });
+      setTimeout(() => {
+        sub.dispose();
+        resolve(undefined);
+      }, 2500);
+    });
+    if (!si) {
+      term.sendText(commandLine(bin, args, undefined, this.shellKind()));
+      return true;
+    }
+    const exec = si.executeCommand(bin, args);
+    const code = await new Promise<number | undefined | 'running'>((resolve) => {
+      const sub = vscode.window.onDidEndTerminalShellExecution((e) => {
+        if (e.execution === exec) {
+          sub.dispose();
+          resolve(e.exitCode);
+        }
+      });
+      setTimeout(() => {
+        sub.dispose();
+        resolve('running');
+      }, 3000);
+    });
+    if (code !== 'running' && code !== undefined && code !== 0) {
+      log.warn('cli exited early', { bin, code });
+      return false;
+    }
+    return true;
+  }
+
+  // ---------- FR-RES-007: link the child session created from a context pack ----------
+  private watchChild(parentId: string, packPath: string, marker: string, o: ResumeOptions): void {
+    const packName = path.basename(packPath);
+    const started = Date.now();
+    const fromLabel = o.fromTurn !== undefined ? this.repo.getTurns(parentId, o.fromTurn, 1)[0]?.label : undefined;
+    const handler = (id: string) => {
+      if (id === parentId || Date.now() - started > 10 * 60_000) return;
+      const row = this.repo.getRow(id);
+      if (!row || Date.parse(row.createdAt) < started - 60_000) return;
+      const first = this.repo.getTurns(id, 0, 2).map((x) => JSON.stringify(x.parts)).join(' ');
+      if (!first.includes(packName) && !first.includes(marker.slice(0, 40))) return;
+      this.meta.update(id, (m) => {
+        m.parent = { sessionId: parentId, fromTurn: fromLabel };
+        if (config.inheritMetadata) {
+          const p = this.meta.get(parentId);
+          m.tags = [...new Set([...m.tags, ...p.tags])];
+          if (!m.folderIds.length) m.folderIds = [...p.folderIds];
+        }
+      });
+      this.meta.link(parentId, id, t('derived via resume'));
+      this.indexer.off('sessionIndexed', handler);
+      log.info('child session linked', { parentId, child: id });
+    };
+    this.indexer.on('sessionIndexed', handler);
+    const timer = setTimeout(() => this.indexer.off('sessionIndexed', handler), 10 * 60_000);
+    this.watchers.push({ dispose: () => clearTimeout(timer) });
+  }
+
+  dispose(): void {
+    this.watchers.forEach((w) => w.dispose());
+  }
+
+  labelFor(source: string): string {
+    return sourceLabel(source);
+  }
+}

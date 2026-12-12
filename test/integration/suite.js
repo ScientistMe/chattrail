@@ -1,0 +1,381 @@
+// Runs inside VS Code (extension host). Plain JS + node:assert to avoid a second test framework.
+// Exercises every user-facing feature through the real commands and checks BOTH the stored
+// metadata and what the Sessions tree actually renders (labels, groups, folders, messages).
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vscode = require('vscode');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, what, ms = 10000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await fn();
+      if (last) return last;
+    } catch (e) {
+      last = e;
+    }
+    await sleep(100);
+  }
+  throw new Error(`timeout waiting for ${what} (last: ${last})`);
+}
+const exec = (cmd, ...args) => vscode.commands.executeCommand(cmd, ...args);
+
+exports.run = async function run() {
+  const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'chattrail');
+  assert.ok(ext, 'extension found');
+  const t0 = Date.now();
+  const api = await ext.activate();
+  console.log('[it] activated in', Date.now() - t0, 'ms');
+  assert.strictEqual(api.apiVersion, 1);
+  assert.ok(api._test, 'test hook exposed (CHATTRAIL_TEST=1)');
+  const { tree, view, meta, store } = api._test;
+
+  // ---- tree helpers: what the user sees ----
+  const item = (n) => tree.getTreeItem(n);
+  const label = (n) => {
+    const l = item(n).label;
+    return typeof l === 'string' ? l : l.label;
+  };
+  const roots = () => tree.getChildren();
+  const rootLabels = () => roots().map(label);
+  const findRoot = (l) => roots().find((n) => label(n) === l);
+  const kids = (n) => tree.getChildren(n);
+  const sessionIdsUnder = (n) => kids(n).filter((x) => x.type === 'session').map((x) => x.row.id);
+  const allTreeIds = () => {
+    const ids = new Set();
+    const walk = (n, depth) => {
+      for (const c of tree.getChildren(n)) {
+        if (c.type === 'session') ids.add(c.row.id);
+        else if (depth < 6) walk(c, depth + 1);
+      }
+    };
+    walk(undefined, 0);
+    return ids;
+  };
+  const sessionItemIn = (n, id) => kids(n).find((x) => x.type === 'session' && x.row.id === id);
+
+  const failures = [];
+  const step = async (name, fn) => {
+    try {
+      await fn();
+      console.log('[it] ✓', name);
+    } catch (e) {
+      failures.push(name);
+      console.log('[it] ✗', name, '\n', e && e.stack ? e.stack : e);
+    }
+    // reset view state between steps
+    tree.containsIds = undefined;
+    tree.setQuery('');
+    tree.setGroupBy('date');
+  };
+
+  const commands = await vscode.commands.getCommands(true);
+  const pkgCmds = ext.packageJSON.contributes.commands.map((c) => c.command);
+  await step('every contributed command is registered', () => {
+    const missing = pkgCmds.filter((c) => !commands.includes(c));
+    assert.deepStrictEqual(missing, []);
+  });
+
+  // ---- indexing ----
+  const A = 'claude:11111111-aaaa-bbbb-cccc-000000000001';
+  let B = '';
+  const WS = 'claude:99999999-aaaa-bbbb-cccc-000000000009';
+  await step('fixtures indexed from every source', async () => {
+    await waitFor(() => api.getSession(A) && api.getSession(WS) && api.search('backoff').results.length, 'indexing');
+    await waitFor(() => new Set(store.all().map((r) => r.source)).size >= 5, 'all sources');
+    const sources = new Set(store.all().map((r) => r.source));
+    for (const s of ['claude', 'codex', 'copilot', 'continue', 'cline']) assert.ok(sources.has(s), `source ${s} indexed`);
+  });
+  B = (store.all().find((r) => r.source === 'copilot') || {}).id;
+  assert.ok(B, 'second session for multi-select tests');
+  const total = store.all().length;
+  console.log('[it] sessions indexed:', total);
+  const codexIds = store.all().filter((r) => r.source === 'codex').map((r) => r.id);
+
+  await step('tree shows date groups with all sessions', () => {
+    assert.ok(rootLabels().length > 0, 'root not empty');
+    assert.strictEqual(allTreeIds().size, total);
+  });
+
+  // ---- favorites (FR-SES-030) ----
+  await step('favorite: toggle on → ★ label, Favorites group, fav context', async () => {
+    await exec('chattrail.toggleFavorite', A);
+    assert.strictEqual(meta.get(A).favorite, true);
+    const fav = findRoot('Favorites');
+    assert.ok(fav, 'Favorites group visible: ' + rootLabels().join(', '));
+    assert.deepStrictEqual(sessionIdsUnder(fav), [A]);
+    const it = item(sessionItemIn(fav, A));
+    assert.ok(String(it.label).startsWith('★ '), 'star in label: ' + it.label);
+    assert.ok(/;fav/.test(it.contextValue), 'fav context for the filled-star inline button');
+  });
+  await step('favorite: unfavorite → group disappears', async () => {
+    await exec('chattrail.unfavorite', A);
+    assert.strictEqual(meta.get(A).favorite, false);
+    assert.ok(!findRoot('Favorites'), 'Favorites group gone');
+    await exec('chattrail.toggleFavorite', A);
+    await exec('chattrail.toggleFavorite', A);
+    assert.strictEqual(meta.get(A).favorite, false, 'toggle twice = off');
+  });
+  await step('favorite: multi-selection', async () => {
+    const nodes = [A, B].map((id) => ({ type: 'session', row: store.get ? store.get(id) : store.all().find((r) => r.id === id), parentKey: 'x' }));
+    await exec('chattrail.toggleFavorite', nodes[0], nodes);
+    assert.ok(meta.get(A).favorite && meta.get(B).favorite);
+    assert.deepStrictEqual(new Set(sessionIdsUnder(findRoot('Favorites'))), new Set([A, B]));
+    await exec('chattrail.toggleFavorite', nodes[0], nodes);
+    assert.ok(!meta.get(A).favorite && !meta.get(B).favorite);
+  });
+
+  // ---- pin (FR-SES-012) ----
+  await step('pin: Pinned group on top; pinned favorite not duplicated', async () => {
+    await exec('chattrail.togglePin', A);
+    await exec('chattrail.toggleFavorite', A);
+    assert.strictEqual(rootLabels()[0], 'Pinned');
+    assert.deepStrictEqual(sessionIdsUnder(findRoot('Pinned')), [A]);
+    assert.ok(!findRoot('Favorites'), 'pinned favorite shown once (in Pinned)');
+    await exec('chattrail.togglePin', A);
+    await exec('chattrail.toggleFavorite', A);
+    assert.ok(!findRoot('Pinned'));
+  });
+
+  // ---- status / color ----
+  await step('status: resolved → ✓ label and status grouping', async () => {
+    await exec('chattrail.setStatus', A, undefined, 'resolved');
+    assert.strictEqual(meta.get(A).status, 'resolved');
+    tree.setGroupBy('status');
+    const g = findRoot('Resolved');
+    assert.ok(g, 'Resolved group: ' + rootLabels().join(', '));
+    assert.deepStrictEqual(sessionIdsUnder(g), [A]);
+    assert.ok(String(item(sessionItemIn(g, A)).label).startsWith('✓ '));
+    await exec('chattrail.setStatus', A, undefined, 'open');
+  });
+  await step('color label', async () => {
+    await exec('chattrail.setColor', A, undefined, 'red');
+    assert.strictEqual(meta.get(A).color, 'red');
+    await exec('chattrail.setColor', A, undefined, '(none)');
+    assert.strictEqual(meta.get(A).color, undefined);
+  });
+
+  // ---- tags (FR-SES-050..053) ----
+  await step('tags: add normalized, shown in description, group by tag, filter by tag', async () => {
+    await exec('chattrail.addTag', A, undefined, ['Auth', 'area:API', 'auth']);
+    assert.deepStrictEqual(meta.get(A).tags.slice().sort(), ['area:api', 'auth']);
+    assert.ok(String(item(roots().flatMap(kids).find((n) => n.type === 'session' && n.row.id === A)).description).includes('#auth'));
+    tree.setGroupBy('tag');
+    assert.deepStrictEqual(sessionIdsUnder(findRoot('#auth')), [A]);
+    await exec('chattrail.quickFilter', 'tag:auth');
+    assert.deepStrictEqual([...allTreeIds()], [A]);
+    await exec('chattrail.clearFilters');
+    assert.strictEqual(allTreeIds().size, total);
+  });
+  await step('tags: rename/delete via service, remove via command', async () => {
+    meta.renameTag('auth', 'security');
+    assert.ok(meta.get(A).tags.includes('security') && !meta.get(A).tags.includes('auth'));
+    await exec('chattrail.removeTag', A, undefined, ['security', 'area:api']);
+    assert.deepStrictEqual(meta.get(A).tags, []);
+  });
+
+  // ---- folders (FR-SES-040..044) ----
+  let acme;
+  await step('folders: create nested path → visible under "Folders" in default grouping', async () => {
+    await exec('chattrail.createFolder', undefined, 'Clients/ACME');
+    const clients = meta.getFolders().find((f) => f.name === 'Clients' && !f.parentId);
+    acme = meta.getFolders().find((f) => f.name === 'ACME');
+    assert.ok(clients && acme && acme.parentId === clients.id, 'nested folders created');
+    const root = findRoot('Folders');
+    assert.ok(root, 'Folders node visible: ' + rootLabels().join(', '));
+    const top = kids(root);
+    assert.deepStrictEqual(top.map(label), ['Clients']);
+    assert.deepStrictEqual(kids(top[0]).map(label), ['ACME']);
+    assert.strictEqual(item(root).contextValue, 'foldersRoot');
+    assert.strictEqual(item(top[0]).contextValue, 'folder');
+  });
+  await step('folders: move sessions, counts, subfolder, rename', async () => {
+    await exec('chattrail.moveToFolder', A, undefined, 'Clients/ACME');
+    await exec('chattrail.moveToFolder', B, undefined, 'Clients/ACME');
+    assert.deepStrictEqual(meta.get(A).folderIds, [acme.id]);
+    const clientsNode = kids(findRoot('Folders'))[0];
+    const acmeNode = kids(clientsNode).find((n) => n.type === 'folder');
+    assert.deepStrictEqual(new Set(sessionIdsUnder(acmeNode)), new Set([A, B]));
+    assert.strictEqual(item(acmeNode).description, '2');
+    await exec('chattrail.createFolder', acmeNode, 'Login');
+    const login = meta.getFolders().find((f) => f.name === 'Login');
+    assert.strictEqual(login.parentId, acme.id);
+    assert.ok(kids(acmeNode).some((n) => n.type === 'folder' && label(n) === 'Login'), 'subfolder shown');
+    await exec('chattrail.renameFolder', acmeNode, 'Acme Corp');
+    assert.ok(kids(kids(findRoot('Folders'))[0]).some((n) => label(n) === 'Acme Corp'));
+    assert.strictEqual(meta.folderPath(login.id), 'Clients/Acme Corp/Login');
+  });
+  await step('folders: group by folder shows folders + (no folder)', () => {
+    tree.setGroupBy('folder');
+    const labels = rootLabels();
+    assert.ok(labels.includes('Clients') && labels.includes('(no folder)'), labels.join(', '));
+    const loose = findRoot('(no folder)');
+    assert.strictEqual(sessionIdsUnder(loose).length, Math.min(total - 2, 50));
+  });
+  await step('folders: filter by folder name', async () => {
+    await exec('chattrail.quickFilter', 'folder:acme');
+    assert.deepStrictEqual(new Set(allTreeIds()), new Set([A, B]));
+  });
+  await step('folders: remove from folder, delete folder keeps sessions', async () => {
+    await exec('chattrail.moveToFolder', B, undefined, null);
+    assert.deepStrictEqual(meta.get(B).folderIds, []);
+    const clientsNode = kids(findRoot('Folders'))[0];
+    await exec('chattrail.deleteFolder', clientsNode, true);
+    assert.ok(!meta.getFolders().some((f) => f.name === 'Clients' || f.name === 'Login'), 'folder subtree deleted');
+    assert.deepStrictEqual(meta.get(A).folderIds, [], 'sessions unlinked');
+    assert.ok(api.getSession(A), 'session never deleted');
+    assert.ok(!findRoot('Folders'), 'Folders node hidden when empty');
+  });
+
+  // ---- smart folders (FR-SES-022) ----
+  await step('smart folder from current filter', async () => {
+    await exec('chattrail.quickFilter', 'source:codex');
+    assert.deepStrictEqual(new Set(allTreeIds()), new Set(codexIds));
+    await exec('chattrail.saveSmartFolder', 'Codex only');
+    await exec('chattrail.clearFilters');
+    const sf = kids(findRoot('Folders')).find((n) => label(n) === 'Codex only');
+    assert.ok(sf, 'smart folder visible');
+    assert.strictEqual(item(sf).contextValue, 'smartFolder');
+    assert.deepStrictEqual(new Set(sessionIdsUnder(sf)), new Set(codexIds));
+    await exec('chattrail.deleteFolder', sf, true);
+  });
+
+  // ---- description, title, links, hide ----
+  await step('rename session → tree label; empty resets', async () => {
+    await exec('chattrail.rename', A, 'My retry work');
+    assert.ok(roots().flatMap(kids).some((n) => n.type === 'session' && label(n) === 'My retry work'));
+    await exec('chattrail.rename', A, '');
+    assert.strictEqual(meta.get(A).customTitle, undefined);
+  });
+  await step('description is searchable', async () => {
+    await exec('chattrail.editDescription', A, 'Note about **zebrafish** experiments');
+    assert.ok(meta.get(A).description.includes('zebrafish'));
+    await exec('chattrail.quickFilter', 'zebrafish');
+    assert.deepStrictEqual([...allTreeIds()], [A]);
+  });
+  await step('link sessions (bidirectional)', async () => {
+    await exec('chattrail.linkSession', A, B, 'follow-up');
+    assert.ok(meta.get(A).links.some((l) => l.sessionId === B), 'A→B');
+    const back = meta.get(B).links.some((l) => l.sessionId === A) || (meta.backlinks && meta.backlinks(B).includes(A));
+    assert.ok(back, 'B knows about A');
+  });
+  await step('hide / unhide', async () => {
+    await exec('chattrail.hideSession', B);
+    assert.ok(!allTreeIds().has(B), 'hidden from tree');
+    await exec('chattrail.quickFilter', 'is:hidden');
+    assert.ok(allTreeIds().has(B), 'is:hidden shows it');
+    await exec('chattrail.unhideSession', B);
+    assert.ok(!allTreeIds().has(B), 'no longer matches is:hidden');
+    await exec('chattrail.clearFilters');
+    assert.ok(allTreeIds().has(B), 'visible again');
+  });
+
+  // ---- filters / grouping ----
+  await step('full-text "contains" filter', async () => {
+    await exec('chattrail.filterContains', 'backoff');
+    assert.ok(allTreeIds().has(A) && allTreeIds().size < total);
+  });
+  await step('group by every mode renders without errors', () => {
+    for (const g of ['date', 'source', 'workspace', 'branch', 'workItem', 'tag', 'folder', 'status', 'none']) {
+      tree.setGroupBy(g);
+      const ids = allTreeIds();
+      assert.ok(ids.size > 0, `groupBy ${g} not empty`);
+      for (const n of roots()) item(n); // must not throw
+    }
+    tree.setGroupBy('source');
+    assert.ok(rootLabels().includes('Claude Code') || rootLabels().some((l) => /claude/i.test(l)), rootLabels().join(', '));
+  });
+
+  // ---- workspace scope + message ----
+  await step('scope=workspace: only this workspace, explanatory message, curated sections still visible', async () => {
+    await exec('chattrail.toggleFavorite', A, undefined, true);
+    await vscode.workspace.getConfiguration('chattrail').update('scope', 'workspace', vscode.ConfigurationTarget.Global);
+    await waitFor(() => !allTreeIds().has(B), 'scope applied');
+    const ids = allTreeIds();
+    assert.ok(ids.has(WS), 'workspace session visible');
+    assert.ok(ids.has(A), 'favorite visible across workspaces');
+    rootLabels();
+    assert.ok(view.message && /Showing \d+ of \d+/.test(view.message), 'scope message: ' + view.message);
+    await exec('chattrail.toggleScope');
+    await waitFor(() => allTreeIds().size === total, 'scope all');
+    rootLabels();
+    assert.ok(!view.message, 'no message in scope=all: ' + view.message);
+    await exec('chattrail.toggleFavorite', A, undefined, false);
+  });
+
+  // ---- export / import ----
+  await step('export markdown opens a document', async () => {
+    await exec('chattrail.exportMarkdown', A);
+    const doc = await waitFor(() => vscode.window.activeTextEditor && vscode.window.activeTextEditor.document, 'markdown editor');
+    assert.strictEqual(doc.languageId, 'markdown');
+    assert.ok(doc.getText().includes('backoff'));
+    await exec('workbench.action.closeActiveEditor');
+  });
+  await step('metadata export → change → import (replace) restores', async () => {
+    await exec('chattrail.addTag', A, undefined, ['keepme']);
+    const file = path.join(process.env.CHATTRAIL_HOME, 'meta-export.json');
+    await exec('chattrail.exportMetadata', file);
+    assert.ok(fs.existsSync(file));
+    await exec('chattrail.removeTag', A, undefined, ['keepme']);
+    assert.ok(!meta.get(A).tags.includes('keepme'));
+    await exec('chattrail.importMetadata', file, 'replace');
+    assert.ok(meta.get(A).tags.includes('keepme'), 'restored by import');
+  });
+  await step('metadata JSON mirror written to data dir', async () => {
+    meta.flush && meta.flush();
+    const dataDir = path.join(process.env.CHATTRAIL_HOME, 'data');
+    const mirror = await waitFor(() => fs.existsSync(path.join(dataDir, 'metadata.json')) && fs.readFileSync(path.join(dataDir, 'metadata.json'), 'utf8'), 'mirror', 5000);
+    assert.ok(mirror.includes('keepme'));
+  });
+
+  // ---- other window writes the DB (multi-window sync) ----
+  await step('change made by another window shows up here', async () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(path.join(process.env.CHATTRAIL_HOME, 'data', 'cache.db'));
+    const row = db.prepare('SELECT json FROM metadata WHERE session_id = ?').get(A);
+    const m = JSON.parse(row.json);
+    m.tags = [...m.tags, 'fromotherwindow'];
+    db.prepare('UPDATE metadata SET json = ?, updated_at = ? WHERE session_id = ?').run(JSON.stringify(m), new Date().toISOString(), A);
+    db.close();
+    await waitFor(() => meta.get(A).tags.includes('fromotherwindow'), 'sync from DB', 6000);
+  });
+
+  // ---- live indexing of a new file ----
+  await step('new session file is picked up by the watcher', async () => {
+    const dir = path.join(process.env.CLAUDE_CONFIG_DIR, 'projects', '-work-api');
+    const id = '77777777-aaaa-bbbb-cccc-000000000007';
+    const ts = new Date().toISOString();
+    fs.writeFileSync(path.join(dir, `${id}.jsonl`), [
+      { parentUuid: null, isSidechain: false, type: 'user', message: { role: 'user', content: 'Freshly written platypus question' }, uuid: 'n1', timestamp: ts, cwd: '/work/api', sessionId: id },
+      { parentUuid: 'n1', isSidechain: false, type: 'assistant', message: { model: 'claude-sonnet-4-6', role: 'assistant', content: [{ type: 'text', text: 'Answer.' }] }, uuid: 'n2', timestamp: ts, cwd: '/work/api', sessionId: id },
+    ].map((x) => JSON.stringify(x)).join('\n') + '\n');
+    await waitFor(() => api.getSession('claude:' + id), 'watcher indexing', 15000);
+    await waitFor(() => allTreeIds().has('claude:' + id), 'tree refresh', 5000);
+  });
+
+  // ---- resume / reader ----
+  await step('context pack copied with marker and secrets redacted', async () => {
+    await exec('chattrail.copyContextPack', A);
+    const clip = await vscode.env.clipboard.readText();
+    assert.ok(clip.startsWith(`<!-- chattrail:resume:${A}`), 'marker');
+    assert.ok(!clip.includes('sk-ant-REDACTME'), 'redacted');
+  });
+  await step('copy CLI resume command', async () => {
+    await exec('chattrail.copyResumeCommand', A);
+    const clip = await vscode.env.clipboard.readText();
+    assert.ok(clip.includes('11111111-aaaa-bbbb-cccc-000000000001'), clip);
+  });
+  await step('reader opens in a tab', async () => {
+    await exec('chattrail.openSession', A);
+    await waitFor(() => {
+      const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      return tab && tab.input && tab.input.viewType && tab.input.viewType.includes('chattrail.reader');
+    }, 'reader tab', 5000);
+  });
+
+  if (failures.length) throw new Error(`${failures.length} integration step(s) failed: ${failures.join(' | ')}`);
+  console.log('[it] all integration checks passed');
+};

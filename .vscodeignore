@@ -1,0 +1,12 @@
+**
+!dist/**
+!l10n/**
+!media/**
+!package.json
+!package.nls.json
+!package.nls.it.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+**/*.map

@@ -1,0 +1,6 @@
+{"kind":0,"v":{"version":3,"creationDate":1764990000000,"sessionId":"bbbb0000-0000-0000-0000-000000000002","requests":[]}}
+{"kind":2,"k":["requests"],"v":[{"requestId":"r1","timestamp":1764990000000,"message":{"text":"Explain this regex"},"response":[]}]}
+{"kind":2,"k":["requests",0,"response"],"v":[{"value":"It matches "}]}
+{"kind":2,"k":["requests",0,"response"],"v":[{"value":"digits."}]}
+{"kind":1,"k":["requests",0,"result"],"v":{"timings":{}}}
+{"kind":2,"k":["requests"],"v":[{"requestId":"r2","timestamp":1764990100000,"message":{"text":"Thanks"},"response":[{"value":"You're welcome"}],"isCanceled":true}]}

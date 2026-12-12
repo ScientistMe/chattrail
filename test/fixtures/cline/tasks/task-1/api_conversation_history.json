@@ -1,0 +1,2 @@
+[{"role":"user","content":[{"type":"text","text":"<task>\nCreate a README\n</task>"},{"type":"text","text":"<environment_details>noise</environment_details>"}]},
+ {"role":"assistant","content":[{"type":"text","text":"I'll create it."},{"type":"tool_use","name":"write_to_file","input":{"path":"README.md"}}]}]

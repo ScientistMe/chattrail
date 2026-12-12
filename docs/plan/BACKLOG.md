@@ -1,0 +1,56 @@
+# Backlog
+
+Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · ❓ serve input utente
+
+## Fase 0 — Fondamenta
+- ✅ Scaffolding repo, package.json (generato da `scripts/gen-manifest.py`), esbuild, tsconfig strict
+- ✅ Logger strutturato + output channel (NFR-MNT-003)
+- ✅ Config tipizzata (sez. 11)
+- ✅ SqlDriver node:sqlite + sql.js (sql.js senza FTS5 ⇒ ricerca LIKE degradata), migrazioni (TR-DB-001..004)
+- ✅ i18n en/it (218 stringhe host + manifest), `scripts/extract-l10n.mjs` segnala le mancanti
+- ✅ Vitest: 23 test (adapter, pipeline, read-only, archivio, ricerca, query, metadati, pack, redazione, ricette)
+
+## Fase 1 — Indicizzazione
+- ✅ Adapter Claude Code (verificato su dati reali 2.1.345) · ⏳ sidechain/subagent come sotto-thread
+- ✅ Adapter Codex (rollout jsonl, verificato su dati reali)
+- ✅ Adapter Copilot legacy (.json v3 + .jsonl op-log, verificato) · ⏳ Copilot agent-host (`~/.copilot/session-state`)
+- ✅ Adapter Continue (verificato)
+- ✅ Adapter Cline / Roo / Kilo (da formato documentato, ❗ non verificato: tool non installati)
+- ✅ Indexer (skip file invariati mtime+size+versione adapter) + watcher 750 ms + circuit breaker · ⏳ parsing incrementale per offset (TR-ADP-002) · ⏳ worker thread (ADR-002)
+- ✅ Archivio + sessioni archived-only + ripristino dopo Rebuild + pruning (solo copie con originale ancora presente)
+
+## Fase 2 — UI
+- ✅ Tree Sessions: gruppi (9 modalità), ordinamento multi-chiave, paginazione 200, tooltip, contextValue, DnD, pinned
+- ✅ Quick filter con operatori, "contiene…" full-text, smart folder · ⏳ dialogo filtri a form
+- ✅ Reader webview (CSP, progressivo 50/20, find con regex, chip azioni, diff nativo, selezione turni, bookmark, annotazioni, entità, relazioni)
+
+## Fase 3 — Organizzazione
+- ✅ Tag + gestione tag · Cartelle annidate + DnD · Preferiti/pin · Stato · Colore · Descrizione · Bookmark/annotazioni · Link bidirezionali · Turni nascosti · Export/import JSON (round-trip testato) · mirror JSON atomico con 10 backup
+
+### Bug dalla prova utente (2026-12-11) — risolti e coperti da test di integrazione
+- ✅ Cartelle invisibili se il raggruppamento non era "Cartella" → nodo **Cartelle** sempre visibile in cima (+ "Nuova cartella" dal menu contestuale)
+- ✅ Preferiti senza feedback → gruppo **Preferiti**, stella piena inline per rimuovere, messaggio in status bar
+- ✅ Scope "workspace" nascondeva sessioni senza dirlo → messaggio "Mostro X di Y…" e pulsante globo nella barra del pannello; pinned/preferiti/cartelle ignorano lo scope
+- ✅ Due finestre: la finestra leader non vedeva le modifiche dell'altra → sync via `PRAGMA data_version` in tutte le finestre (baseline all'avvio), mirror JSON scritto dal DB
+- ✅ `folder:` ora fa match per prefisso di segmento (`folder:acme` trova "Acme Corp")
+- ✅ Comandi pilotabili da argomenti (test/API) · suite di integrazione con 31 passi che verifica metadati **e** albero renderizzato
+
+## Fase 4 — Ricerca
+- ✅ FTS5 BM25 + boost + parser query + regex (budget 50 ms) + QuickPick con scope/ruolo · ⏳ indice trigram · ⏳ pannello risultati persistente
+- ⏸ Semantica (transformers.js) — dopo v0.1
+
+## Fase 5 — Resume
+- ✅ Ricette dichiarative + override utente + conferma binari non builtin
+- ✅ Claude native (`claude-vscode.editor.open`) + CLI `claude --resume` (+ fork)
+- ✅ Codex CLI · Copilot new chat · Continue/Cline (appunti+focus) · Gemini/Aider CLI · clipboard — ❗ native Codex da verificare
+- ✅ Context Pack euristico + budget + redazione · resume da turno · multi-sessione · cambio workspace/nuova finestra · verifica + fallback · collegamento sessione figlia
+
+## Rilascio
+- ✅ Nome scelto: **ChatTrail** (2026-12-11): libero su Marketplace, Open VSX (namespace), GitHub (org), npm. Prefisso interno `chattrail.*`. Nota: esiste "Session Trail" (solo Claude Code) → ci differenziamo come multi-tool + resume
+- ✅ Publisher ID `danieleciattaglia` (display "Daniele Ciattaglia") · autore/copyright **Reeo** · licenza MIT · repo `github.com/ScientistMe/chattrail` (pubblico, da creare)
+- ❓ Creazione publisher Marketplace + PAT, token Open VSX, creazione repo GitHub (azioni dell'utente)
+- ✅ v0.1.0 installata in locale per la prova (2026-12-11)
+
+## Fasi successive (dopo v0.1)
+- ⏳ Fase 6 LLM (vscode.lm, Ollama) · Fase 7 librerie prompt/codice, Agent Activity, storico per file (status bar/CodeLens) · Fase 8 analytics · Fase 9 export HTML/Obsidian/Notion, Combine · Fase 10 MCP/@chattrail/REST · Fase 11 Cursor/Windsurf/Aider/Gemini/… · Fase 12 KB/sync
+- ⏳ Highlight sintassi nel reader · Confronta sessioni · Walkthrough con media dedicati

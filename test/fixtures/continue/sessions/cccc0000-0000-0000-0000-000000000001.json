@@ -1,0 +1,3 @@
+{"sessionId":"cccc0000-0000-0000-0000-000000000001","title":"Bubble sort","workspaceDirectory":"file:///work/algo","chatModelTitle":"Llama 3","history":[
+ {"message":{"role":"user","content":[{"type":"text","text":"Write bubble sort in JS"}],"id":"m1"}},
+ {"message":{"role":"assistant","content":"```js\nfunction sort(a){}\n```","id":"m2"}}]}
