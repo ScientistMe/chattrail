@@ -1,6 +1,9 @@
 name: Release
 on:
   push: { tags: ['v*'] }
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'Existing tag to (re)publish, e.g. v0.1.0', required: true }
 permissions: { contents: write }
 jobs:
   publish:
@@ -9,25 +12,32 @@ jobs:
     env:
       VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.tag || github.ref }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Tag matches package.json version
-        run: test "v$(node -p "require('./package.json').version")" = "${{ github.ref_name }}"
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
       - run: npm run typecheck
       - run: npm test
       - run: npm run build -- --production
-      - run: npx vsce package --no-dependencies -o chattrail-${{ github.ref_name }}.vsix
+      - run: npx vsce package --no-dependencies -o "chattrail-$TAG.vsix"
+      # --skip-duplicate: re-running a release (e.g. after fixing one registry's token) must not fail on the other
       - name: Publish to VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
-        run: npx vsce publish --no-dependencies --packagePath chattrail-${{ github.ref_name }}.vsix
+        run: npx vsce publish --no-dependencies --skip-duplicate --packagePath "chattrail-$TAG.vsix"
       - name: Create Open VSX namespace (first release only)
         if: ${{ env.OVSX_PAT != '' }}
-        run: npx ovsx create-namespace "$(node -p "require('./package.json').publisher")" || echo "namespace already exists"
+        run: |
+          ns="$(node -p "require('./package.json').publisher")"
+          out="$(npx ovsx create-namespace "$ns" 2>&1)" && { echo "$out"; exit 0; }
+          echo "$out"
+          echo "$out" | grep -qi 'already exists' || exit 1
       - name: Publish to Open VSX
         if: ${{ env.OVSX_PAT != '' }}
-        run: npx ovsx publish chattrail-${{ github.ref_name }}.vsix
+        run: npx ovsx publish "chattrail-$TAG.vsix" --skip-duplicate
       - uses: softprops/action-gh-release@v2
-        with: { files: 'chattrail-*.vsix', generate_release_notes: true }
+        with: { tag_name: '${{ env.TAG }}', files: 'chattrail-*.vsix', generate_release_notes: true }
