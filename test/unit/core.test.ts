@@ -288,3 +288,13 @@ describe('workspace paths are host-independent', () => {
     expect(normalizeWorkspace('file:///work/algo')).toEqual({ path: '/work/algo', name: 'algo' });
   });
 });
+
+describe('manifest', () => {
+  it('every media file referenced by package.json exists', () => {
+    const root = path.resolve(__dirname, '..', '..');
+    const text = fs.readFileSync(path.join(root, 'package.json'), 'utf8');
+    const refs = [...new Set(text.match(/media\/[\w.-]+/g) ?? [])];
+    expect(refs.length).toBeGreaterThan(0);
+    for (const r of refs) expect(fs.existsSync(path.join(root, r)), r).toBe(true);
+  });
+});

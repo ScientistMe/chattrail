@@ -5,21 +5,29 @@ permissions: { contents: write }
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Job-level env: a step's own `env` is not visible to its `if`, which silently skipped publishing.
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Tag matches package.json version
+        run: test "v$(node -p "require('./package.json').version")" = "${{ github.ref_name }}"
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build -- --production
       - run: npx vsce package --no-dependencies -o chattrail-${{ github.ref_name }}.vsix
       - name: Publish to VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
         run: npx vsce publish --no-dependencies --packagePath chattrail-${{ github.ref_name }}.vsix
-        env: { VSCE_PAT: '${{ secrets.VSCE_PAT }}' }
+      - name: Create Open VSX namespace (first release only)
+        if: ${{ env.OVSX_PAT != '' }}
+        run: npx ovsx create-namespace "$(node -p "require('./package.json').publisher")" || echo "namespace already exists"
       - name: Publish to Open VSX
         if: ${{ env.OVSX_PAT != '' }}
         run: npx ovsx publish chattrail-${{ github.ref_name }}.vsix
-        env: { OVSX_PAT: '${{ secrets.OVSX_PAT }}' }
       - uses: softprops/action-gh-release@v2
         with: { files: 'chattrail-*.vsix', generate_release_notes: true }
