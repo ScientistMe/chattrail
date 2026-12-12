@@ -48,7 +48,9 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 ## Rilascio
 - ✅ Nome scelto: **ChatTrail** (2026-12-11): libero su Marketplace, Open VSX (namespace), GitHub (org), npm. Prefisso interno `chattrail.*`. Nota: esiste "Session Trail" (solo Claude Code) → ci differenziamo come multi-tool + resume
 - ✅ Publisher ID `danieleciattaglia` (display "Daniele Ciattaglia") · autore/copyright **Reeo** · licenza MIT · repo `github.com/ScientistMe/chattrail` (pubblico, da creare)
-- ❓ Creazione publisher Marketplace + PAT, token Open VSX, creazione repo GitHub (azioni dell'utente)
+- ✅ Repo pubblico creato e pushato (2026-12-12): https://github.com/ScientistMe/chattrail — commit firmati "Reeo" con email noreply GitHub (config locale al repo); CI verde su macOS/Linux/Windows
+- ✅ Fix emerso dalla CI Windows: i percorsi workspace mantengono il proprio formato (POSIX/win32) su ogni OS
+- ❓ Creazione publisher Marketplace + PAT, token Open VSX (in corso, azioni dell'utente) → poi segreti `VSCE_PAT`/`OVSX_PAT` nel repo
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
 
 ## Fasi successive (dopo v0.1)
