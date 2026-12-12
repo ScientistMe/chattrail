@@ -32,9 +32,20 @@ export function modelDisplayName(raw: string): string {
 export function normalizeWorkspace(p: string | undefined): { path: string; name: string } | undefined {
   if (!p) return undefined;
   let fsPath = p.startsWith('file://') ? decodeURIComponent(p.replace(/^file:\/\//, '')) : p;
-  if (process.platform === 'win32' && /^\/[a-zA-Z]:/.test(fsPath)) fsPath = fsPath.slice(1);
-  fsPath = path.normalize(fsPath).replace(/[\\/]+$/, '');
-  return { path: fsPath, name: path.basename(fsPath) || fsPath };
+  if (/^\/[a-zA-Z]:/.test(fsPath)) fsPath = fsPath.slice(1); // file:///C:/x on any host
+  const P = pathFlavor(fsPath);
+  fsPath = P.normalize(fsPath).replace(/[\\/]+$/, '');
+  return { path: fsPath, name: P.basename(fsPath) || fsPath };
+}
+
+/**
+ * Path semantics follow the string, not the host: sessions recorded on (or synced from) another OS
+ * keep their own separators ("/work/api" stays POSIX on Windows, "C:\\x" stays win32 on macOS).
+ */
+export function pathFlavor(p: string): path.PlatformPath {
+  if (/^[a-zA-Z]:([\\/]|$)/.test(p) || p.startsWith('\\\\')) return path.win32;
+  if (p.startsWith('/')) return path.posix;
+  return path;
 }
 
 export function samePath(a: string, b: string): boolean {

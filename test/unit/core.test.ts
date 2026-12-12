@@ -278,3 +278,13 @@ describe('folder filter (FR-SES-023)', () => {
     expect(matchesRow(row, m, parseQuery('folder:corp'), ctx)).toBe(false);
   });
 });
+
+describe('workspace paths are host-independent', () => {
+  it('keeps POSIX and Windows paths in their own flavor', async () => {
+    const { normalizeWorkspace } = await import('../../src/core/util');
+    expect(normalizeWorkspace('/work/api/')).toEqual({ path: '/work/api', name: 'api' });
+    expect(normalizeWorkspace('C:\\Users\\dev\\proj\\')).toEqual({ path: 'C:\\Users\\dev\\proj', name: 'proj' });
+    expect(normalizeWorkspace('file:///c%3A/Users/dev/proj')).toEqual({ path: 'c:\\Users\\dev\\proj', name: 'proj' });
+    expect(normalizeWorkspace('file:///work/algo')).toEqual({ path: '/work/algo', name: 'algo' });
+  });
+});

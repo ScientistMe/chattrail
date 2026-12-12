@@ -2,7 +2,7 @@
 import * as path from 'node:path';
 import type { NormalizedSession, SessionMetadata, Turn, TurnPart } from '../core/model';
 import { sourceLabel } from '../core/model';
-import { estimateTokens, truncate } from '../core/util';
+import { estimateTokens, pathFlavor, truncate } from '../core/util';
 import { redactSecrets } from './redaction';
 
 export type PackProfile = 'minimal' | 'balanced' | 'full';
@@ -97,7 +97,7 @@ function text(parts: TurnPart[], withTools = true): string {
 }
 
 function rel(p: string, ws?: string): string {
-  if (ws && p.startsWith(ws)) return path.relative(ws, p) || p;
+  if (ws && p.startsWith(ws)) return pathFlavor(ws).relative(ws, p).replace(/\\/g, '/') || p;
   return p;
 }
 
