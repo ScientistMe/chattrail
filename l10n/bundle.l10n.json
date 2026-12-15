@@ -1,5 +1,7 @@
 {
   "The ChatTrail database was created by a newer version. Update the extension.": "The ChatTrail database was created by a newer version. Update the extension.",
+  "Show details": "Show details",
+  "ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.": "ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.",
   "Indexing {0}/{1}…": "Indexing {0}/{1}…",
   "Tag session": "Tag session",
   "Tag the active AI session: {0}": "Tag the active AI session: {0}",
@@ -240,7 +242,9 @@
   "Folders": "Folders",
   "Smart folder": "Smart folder",
   "(no folder)": "(no folder)",
-  "Load more… ({0})": "Load more… ({0})",
+  "Show more sessions": "Show more sessions",
+  "{0} more not shown": "{0} more not shown",
+  "{0} older sessions in this group are not shown yet. Click to load more (rows per page: chattrail.sessions.pageSize).": "{0} older sessions in this group are not shown yet. Click to load more (rows per page: chattrail.sessions.pageSize).",
   "{0} msg": "{0} msg",
   "{0} matches": "{0} matches",
   "archived": "archived",

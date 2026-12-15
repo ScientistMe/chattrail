@@ -51,7 +51,7 @@ export class Indexer extends EventEmitter {
   private abort: AbortController | undefined;
   private breakers = new Map<string, Breaker>();
   progress: IndexProgress = { done: 0, total: 0 };
-  stats = new Map<string, { files: number; sessions: number; errors: number; lastError?: string }>();
+  stats = new Map<string, { files: number; sessions: number; errors: number; lastError?: string; failedFiles?: string[] }>();
 
   constructor(
     private readonly repo: Repository,
@@ -101,7 +101,9 @@ export class Indexer extends EventEmitter {
       this.emit('progress', this.progress);
       for (const { a, f } of work) {
         if (signal.aborted) break;
-        await this.indexFile(a, f);
+        // full pass: never let the breaker skip files. Files are sorted newest first, so a few unreadable
+        // files used to hide every older session silently. The breaker only protects watcher storms.
+        await this.indexFile(a, f, true);
         this.progress.done++;
         if (this.progress.done % 10 === 0) this.emit('progress', this.progress);
         await yieldNow();
@@ -112,7 +114,9 @@ export class Indexer extends EventEmitter {
       }
       this.progress = { done: work.length, total: work.length };
       this.emit('progress', this.progress);
-      log.info('index pass complete', { files: work.length, ms: Date.now() - t0 });
+      const failed = [...this.stats.entries()].filter(([, s]) => s.errors > 0).map(([id, s]) => ({ adapter: id, errors: s.errors, lastError: s.lastError, files: (s.failedFiles ?? []).slice(0, 20) }));
+      log.info('index pass complete', { files: work.length, ms: Date.now() - t0, failed: failed.reduce((n, x) => n + x.errors, 0) });
+      if (failed.length) this.emit('failures', failed);
       this.emit('ready');
     })().finally(() => {
       this.running = undefined;
@@ -137,9 +141,9 @@ export class Indexer extends EventEmitter {
     await this.indexFile(a, f);
   }
 
-  private async indexFile(a: SourceAdapter, f: DiscoveredFile): Promise<void> {
+  private async indexFile(a: SourceAdapter, f: DiscoveredFile, fullPass = false): Promise<void> {
     const br = this.breaker(a.id);
-    if (!br.ok()) return;
+    if (!fullPass && !br.ok()) return;
     const st = this.stats.get(a.id) ?? { files: 0, sessions: 0, errors: 0 };
     this.stats.set(a.id, st);
     try {
@@ -159,6 +163,7 @@ export class Indexer extends EventEmitter {
     } catch (e) {
       st.errors++;
       st.lastError = (e as Error).message;
+      (st.failedFiles ??= []).push(f.path);
       br.fail();
       log.warn('parse failed', { adapter: a.id, file: f.path, error: (e as Error).message });
     }

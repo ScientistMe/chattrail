@@ -74,6 +74,13 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Workflow release ripetibile (`--skip-duplicate`, workflow_dispatch) · fix icona activity bar (`media/chattrail.svg`)
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
 
+### Segnalazione utente 2026-12-15 — "vedo solo le chat dal 26 novembre" (v0.1.2)
+- ✅ Causa: il circuit breaker per adapter (5 errori → pausa 10 min) durante la scansione completa (ordinata dalle più recenti) saltava in silenzio tutti i file più vecchi. Ora la scansione completa legge sempre tutti i file; il breaker resta solo per i reindex da watcher
+- ✅ Avviso una tantum con il numero di file illeggibili + "Show details" (log con i percorsi)
+- ✅ Paginazione evidente: gruppo "200 of N", riga "Show more sessions" con "N more not shown"
+- ✅ Test unitario: 8 file recenti illeggibili + 20 vecchi → 20 indicizzati (con il codice precedente: 0)
+- ❓ Da verificare sul PC dell'utente: righe `parse failed` in Output → ChatTrail; pulizia automatica di Claude Code (`cleanupPeriodDays`, default 30 giorni)
+
 ## Fasi successive (dopo v0.1)
 - ⏳ Fase 6 LLM (vscode.lm, Ollama) · Fase 7 librerie prompt/codice, Agent Activity, storico per file (status bar/CodeLens) · Fase 8 analytics · Fase 9 export HTML/Obsidian/Notion, Combine · Fase 10 MCP/@chattrail/REST · Fase 11 Cursor/Windsurf/Aider/Gemini/… · Fase 12 KB/sync
 - ⏳ Highlight sintassi nel reader · Confronta sessioni · Walkthrough con media dedicati

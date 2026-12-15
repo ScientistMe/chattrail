@@ -19,6 +19,7 @@ import { openDatabase, type SqlDriver } from './storage/sqlDriver';
 import { activeSession, registerCommands } from './ui/commands';
 import { ReaderPanel } from './ui/readerPanel';
 import { SearchPanel } from './ui/searchPanel';
+import { sourceLabel } from './core/model';
 import { SessionsTree } from './ui/sessionsTree';
 
 const log = new Logger('main');
@@ -80,6 +81,18 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     store.reload();
     tree.refreshData();
   }, 300);
+  // never fail silently: tell the user when some session files could not be read (once per distinct count)
+  let lastFailureCount = 0;
+  indexer.on('failures', (failed: { adapter: string; errors: number; lastError?: string }[]) => {
+    const n = failed.reduce((x, f) => x + f.errors, 0);
+    if (n === lastFailureCount) return;
+    lastFailureCount = n;
+    const tools = failed.map((f) => sourceLabel(f.adapter)).join(', ');
+    const details = vscode.l10n.t('Show details');
+    void vscode.window.showWarningMessage(vscode.l10n.t('ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.', n, tools), details).then((pick) => {
+      if (pick === details) output.show(true);
+    });
+  });
   indexer.on('sessionIndexed', (id: string) => {
     reloadStore();
     ReaderPanel.refreshAll([id]);

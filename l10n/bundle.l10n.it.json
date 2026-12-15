@@ -249,5 +249,10 @@
   "{0} matches": "{0} risultati",
   "1 session · {0} matching lines": "1 sessione · {0} righe trovate",
   "1 session": "1 sessione",
-  "No sessions match the current search or filters.": "Nessuna sessione corrisponde alla ricerca o ai filtri."
+  "No sessions match the current search or filters.": "Nessuna sessione corrisponde alla ricerca o ai filtri.",
+  "Show details": "Mostra dettagli",
+  "ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.": "ChatTrail non è riuscito a leggere {0} file di sessione ({1}). Le altre sessioni sono indicizzate normalmente.",
+  "Show more sessions": "Mostra altre sessioni",
+  "{0} more not shown": "altre {0} non mostrate",
+  "{0} older sessions in this group are not shown yet. Click to load more (rows per page: chattrail.sessions.pageSize).": "{0} sessioni più vecchie di questo gruppo non sono ancora mostrate. Clicca per caricarne altre (righe per pagina: chattrail.sessions.pageSize)."
 }

@@ -322,3 +322,49 @@ describe('sidebar search helpers', () => {
     expect(panelQuery({ source: '', status: '', period: 'today', fav: false }, now)).toBe('after:2026-12-15');
   });
 });
+
+describe('indexer resilience', () => {
+  it('a burst of unreadable recent files does not hide older sessions', async () => {
+    const db = await openDatabase(':memory:');
+    migrate(db);
+    const repo = new Repository(db);
+    const reg = new AdapterRegistry();
+    const day = 86_400_000;
+    const now = Date.UTC(2026, 11, 15);
+    // 8 newest files fail to parse, 20 older ones are fine (newest-first order hits failures first)
+    const files = Array.from({ length: 28 }, (_, i) => ({ path: `/fake/s${i}.jsonl`, mtimeMs: now - i * day, size: 10, sourceKey: `s${i}` }));
+    const fake = {
+      ...reg.get('claude')!,
+      roots: () => ['/fake'],
+      discover: async function* () { yield* files; },
+      parse: async (f: { path: string; mtimeMs: number }) => {
+        const i = Number(/s(\d+)/.exec(f.path)![1]);
+        if (i < 8) throw new Error('unexpected format');
+        const at = new Date(f.mtimeMs).toISOString();
+        return {
+          sessions: [{
+            id: `claude:s${i}`, source: 'claude', sourceSessionId: `s${i}`, sourceFile: f.path, title: `Session ${i}`,
+            createdAt: at, updatedAt: at, models: [], turns: [{ index: 0, label: 'P1', role: 'user', timestamp: at, parts: [{ kind: 'text', text: 'hi' }] }],
+            stats: { promptCount: 1, responseCount: 0, tokensEstimated: true, fileSizeBytes: 10 },
+            flags: { isCompacted: false, isInterrupted: false, isArchivedOnly: false, hasWarnings: false, promptsOnly: false },
+          }],
+          logEvents: [], warnings: [],
+        };
+      },
+      watchSpecs: () => [],
+    };
+    reg.register(fake as never);
+    const idx = new Indexer(repo, reg, () => ({
+      enabled: (id) => id === 'claude',
+      options: () => ({ maxLineLengthChars: 1e6 }),
+      archiveEnabled: false,
+    }), path.join(tmp(), 'archive'));
+    const failures: { adapter: string; errors: number; files: string[] }[][] = [];
+    idx.on('failures', (f) => failures.push(f));
+    await idx.runFull();
+    expect(repo.listRows().length).toBe(20);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]![0]).toMatchObject({ adapter: 'claude', errors: 8 });
+    expect(failures[0]![0]!.files).toHaveLength(8);
+  });
+});

@@ -324,7 +324,8 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
       case 'group': {
         const it = new vscode.TreeItem(n.label, n.id === 'pinned' || n.id === 'favorites' || n.id.startsWith('g:') ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
         it.id = `grp:${this.groupBy}:${n.id}`;
-        it.description = String(n.sessions.length);
+        // make paging obvious: "200 of 640" instead of a bare total
+        it.description = n.sessions.length > n.limit ? t('{0} of {1}', n.limit, n.sessions.length) : String(n.sessions.length);
         it.iconPath = n.icon ? new vscode.ThemeIcon(n.icon) : undefined;
         it.contextValue = 'group';
         return it;
@@ -358,9 +359,11 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
         return it;
       }
       case 'more': {
-        const it = new vscode.TreeItem(t('Load more… ({0})', n.remaining));
+        const it = new vscode.TreeItem(t('Show more sessions'));
         it.id = `more:${n.parentKey}`;
-        it.iconPath = new vscode.ThemeIcon('ellipsis');
+        it.description = t('{0} more not shown', n.remaining);
+        it.tooltip = t('{0} older sessions in this group are not shown yet. Click to load more (rows per page: chattrail.sessions.pageSize).', n.remaining);
+        it.iconPath = new vscode.ThemeIcon('fold-down');
         it.command = { command: 'chattrail.loadMore', title: t('Load more'), arguments: [n] };
         return it;
       }

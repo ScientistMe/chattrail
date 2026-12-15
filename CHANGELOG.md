@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — 2026-12-15
+- Fixed: when several of the most recent session files could not be read, older sessions were skipped for the rest of the indexing pass, so the list could start at a recent date. The full scan now reads every file; unreadable files are reported once ("Show details" opens the ChatTrail log with the file names).
+- Paged groups now say how many sessions are shown ("200 of 1,240"), and the row at the bottom reads "Show more sessions" with the number still hidden.
+
 ## 0.1.1 — 2026-12-15
 - New **Search & Filter** panel in the sidebar: results appear while you type (partial words too), sessions without matches disappear and matching lines are nested under each session; click a line to open the session at that message with the word highlighted. Searches titles and messages in every workspace.
 - Sort by last modified, created, title, length, last resumed or workspace, ascending or descending; date groups follow the chosen order.
