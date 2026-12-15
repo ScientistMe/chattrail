@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.4 — 2026-12-15
+Verified on: VS Code 1.147 with the Copilot CLI agent host — link locations and counts checked on real data (84 of 90 sessions linked directly).
+
 - Copilot CLI titles: a **direct link** from VS Code's per-chat data to the Copilot CLI session, so far more sessions get the title you see in VS Code (on the test machine: 70 instead of 48). Each chat's data is read once; the two earlier methods remain as a fallback.
 
 ## 0.2.3 — 2026-12-15
