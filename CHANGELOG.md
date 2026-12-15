@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 — 2026-12-15
+Verified on: VS Code 1.147 with the Copilot CLI agent host (title locations found with a locations-only probe on a user machine).
+
 - Copilot CLI / agent sessions now show the **title VS Code gives them** (read from VS Code's chat index, on a temporary copy) instead of the first prompt, and you can search by it. A rename in VS Code shows up within seconds.
 - Every session row shows **Title — how the chat began**: the title, then the opening of the first prompt in the dimmed text, so you can recognize a chat either way. The opening is left out when the title already is the first prompt. It also appears in the tooltip.
 - The hover card on a session is now **compact** (title, how the chat began, tool, project, date), so it covers fewer rows. Setting `chattrail.sessions.tooltip`: `compact`, `full` (the previous card) or `off`.

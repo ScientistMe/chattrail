@@ -74,6 +74,7 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Note delle GitHub Release generate dal CHANGELOG (`scripts/release-notes.mjs` nel workflow); v0.1.0–v0.1.2 aggiornate. Marketplace/Open VSX mostrano CHANGELOG.md dal VSIX
 - ✅ v0.2.0 rilasciata (2026-12-15): fix Copilot CLI (prompt VS Code, titoli), leader multi-finestra con versione, compattazione/condivisione, archivio gzip
 - ✅ v0.2.1 rilasciata (2026-12-15): solo documentazione Marketplace (menu contestuale, GIF compattazione)
+- ✅ v0.2.2 rilasciata (2026-12-15): titoli Copilot CLI da VS Code, "Titolo — inizio chat", tooltip compatto, badge Marketplace, GIF aggiornate
 - ✅ v0.1.2 rilasciata (2026-12-15): adapter Copilot CLI/agent, chat Copilot lunghe, cartelle Claude/Codex, diagnostica, breaker
 - ✅ Workflow release ripetibile (`--skip-duplicate`, workflow_dispatch) · fix icona activity bar (`media/chattrail.svg`)
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
