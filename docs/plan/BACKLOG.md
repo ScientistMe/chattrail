@@ -84,7 +84,9 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ `scripts/probe-copilot.mjs`: sonda in sola lettura (data, dimensione, riga più lunga) da far girare sul PC dell'utente
 - ✅ Sonda sul PC utente: 195 file Copilot, 3 di ottobre con riga > 1M (persi, ora recuperati) — ma il file più recente è del 20/11: **le chat recenti non sono più in `chatSessions`**
 - ✅ `scripts/probe-copilot-where.mjs`: cartelle con file modificati negli ultimi N giorni (hash/id mascherati) + chiavi chat in `state.vscdb` (solo nomi e dimensioni)
-- ❓ Nuova posizione delle chat Copilot: in attesa dell output della sonda
+- ✅ Trovata (PC utente, Linux): le chat Copilot recenti sono sessioni dell'**agent host Copilot CLI** in `~/.copilot/session-state/<id>/*.jsonl` (44 sessioni, 614 MB, fino a oggi) + `~/.copilot/*.db`; VS Code non scrive più in `chatSessions` per queste chat
+- ✅ `scripts/probe-copilot-schema.mjs`: sonda della sola struttura (tipi evento, campi, enum) — testata: nessun testo/percorso stampato
+- ⏳ Nuovo adapter `copilot-cli` (agent host) sulla base dello schema reale — in attesa dell'output della sonda
 - ✅ Causa: il circuit breaker per adapter (5 errori → pausa 10 min) durante la scansione completa (ordinata dalle più recenti) saltava in silenzio tutti i file più vecchi. Ora la scansione completa legge sempre tutti i file; il breaker resta solo per i reindex da watcher
 - ✅ Avviso una tantum con il numero di file illeggibili + "Show details" (log con i percorsi)
 - ✅ Paginazione evidente: gruppo "200 of N", riga "Show more sessions" con "N more not shown"
