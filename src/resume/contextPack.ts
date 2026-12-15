@@ -13,6 +13,7 @@ export interface PackStrings {
   sections: {
     summary: string; decisions: string; files: string; commands: string; openErrors: string;
     next: string; notes: string; lastTurns: string; appendix: string; sessions: string;
+    goal?: string; facts?: string;
   };
   you: string;
   promptsOnlyBanner: string;
@@ -28,7 +29,7 @@ export const EN_STRINGS: PackStrings = {
   sections: {
     summary: 'Summary', decisions: 'Decisions', files: 'Files touched', commands: 'Relevant commands',
     openErrors: 'Open problems', next: 'Next steps', notes: 'User notes', lastTurns: 'Last turns (verbatim)',
-    appendix: 'Appendix: full transcript', sessions: 'Sessions',
+    appendix: 'Appendix: full transcript', sessions: 'Sessions', goal: 'Goal', facts: 'Key facts',
   },
   you: 'You',
   promptsOnlyBanner: 'Note: only the user prompts of this session are readable.',
@@ -37,6 +38,8 @@ export const EN_STRINGS: PackStrings = {
 export interface PackInput {
   session: NormalizedSession;
   meta: SessionMetadata;
+  /** use this compact summary instead of the heuristic sections ("continue from summary") */
+  compact?: { markdown: string; mode: 'llm' | 'heuristic' };
   fromTurn?: number;
   selectedTurns?: number[];
 }
@@ -57,7 +60,7 @@ export interface ContextPack {
   tokens: number;
   redactions: number;
   redactionKinds: Record<string, number>;
-  mode: 'heuristic';
+  mode: 'heuristic' | 'llm';
   includedTurns: number;
   marker: string;
 }
@@ -78,7 +81,7 @@ function visibleTurns(i: PackInput): Turn[] {
   return turns;
 }
 
-function text(parts: TurnPart[], withTools = true): string {
+export function text(parts: TurnPart[], withTools = true): string {
   return parts
     .map((p) => {
       switch (p.kind) {
@@ -206,6 +209,17 @@ export function buildContextPack(inputs: PackInput[], o: PackOptions): ContextPa
       const toolName = sourceLabel(i.session.source).split(' ')[0]!;
       if (multi) blocks.push(`# ${i.meta.customTitle ?? i.session.title}\n_${sourceLabel(i.session.source)} · ${dateFmt(i.session.updatedAt)} · ${i.session.id}_`);
       if (i.session.flags.promptsOnly) blocks.push(`> ⚠ ${S.promptsOnlyBanner}`);
+      if (i.compact) {
+        // the summary already has goal, decisions, files, problems and next steps: add only notes and the last turns
+        blocks.push(
+          render([
+            { h: S.sections.summary, body: [i.compact.markdown.trim()] },
+            { h: S.sections.notes, body: s.notes },
+            { h: S.sections.lastTurns, body: verbatim(turns, Math.min(2, nVerbatim), perTurn, toolName, S.you) },
+          ]),
+        );
+        continue;
+      }
       blocks.push(
         render([
           { h: S.sections.summary, body: s.summary },
@@ -251,8 +265,26 @@ export function buildContextPack(inputs: PackInput[], o: PackOptions): ContextPa
     tokens: estimateTokens(md),
     redactions,
     redactionKinds: kinds,
-    mode: 'heuristic',
+    mode: inputs.some((i) => i.compact?.mode === 'llm') ? 'llm' : 'heuristic',
     includedTurns: extracted.reduce((a, e) => a + e.turns.length, 0),
     marker,
   };
+}
+
+/** Heuristic (no-AI) summary of one session: the pack's sections without instruction and verbatim turns. */
+export function heuristicSummary(i: PackInput, strings: PackStrings = EN_STRINGS): string {
+  const S = strings;
+  const s = extract(i, visibleTurns(i));
+  return render([
+    { h: S.sections.summary, body: s.summary },
+    { h: S.sections.decisions, body: s.decisions.slice(-12) },
+    { h: S.sections.files, body: s.files.slice(-30) },
+    { h: S.sections.commands, body: s.commands.slice(-12) },
+    { h: S.sections.openErrors, body: s.errors.slice(-8) },
+    { h: S.sections.next, body: s.next },
+  ]).replace(/^## /gm, '### ') + '\n';
+}
+
+export function packTurns(i: PackInput): Turn[] {
+  return visibleTurns(i);
 }

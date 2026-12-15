@@ -185,7 +185,7 @@ export class Repository {
         .run(md.sessionId, JSON.stringify(md), md.updatedAt);
       if (this.db.hasFts5) {
         this.db.prepare('DELETE FROM meta_fts WHERE session_id = ?').run(md.sessionId);
-        const notes = [md.description ?? '', ...md.annotations.map((a) => a.text), ...md.bookmarks.map((b) => b.note ?? ''), md.tags.join(' ')]
+        const notes = [md.description ?? '', ...md.annotations.map((a) => a.text), ...md.bookmarks.map((b) => b.note ?? ''), md.tags.join(' '), md.compact?.markdown ?? '']
           .join('\n');
         if (md.customTitle || notes.trim()) {
           this.db.prepare('INSERT INTO meta_fts (session_id, title, notes) VALUES (?,?,?)').run(md.sessionId, md.customTitle ?? searchTitle, notes);

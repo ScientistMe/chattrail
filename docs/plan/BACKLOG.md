@@ -98,6 +98,17 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Test unitario: 8 file recenti illeggibili + 20 vecchi → 20 indicizzati (con il codice precedente: 0)
 - ❓ Da verificare sul PC dell'utente: righe `parse failed` in Output → ChatTrail; pulizia automatica di Claude Code (`cleanupPeriodDays`, default 30 giorni)
 
+## Compattazione sessioni (richiesta utente 2026-12-15) — v0.2.0
+Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunto, riassunto nel reader, archivio più leggero, condivisione (collega / altro LLM). Anticipa parte della Fase 6 (FR-RES-052 modalità LLM, FR-LLM-010..014).
+- ✅ C1 · Livello LLM via `vscode.lm`: scelta modello (`ChatTrail: Choose AI Model…`, setting `chattrail.llm.model` = vuoto/`none`/`<vendor>/<id>`), consenso esplicito per modello prima di inviare contenuti (FR-LLM-013), segreti sempre redatti
+- ✅ C2 · Compattatore (core vscode-free): sessione → blocchi per budget token → riassunto "rolling" in JSON validato con zod (+1 retry, FR-LLM-014) → Markdown (Riassunto, Decisioni, File, Problemi aperti, Prossimi passi, Fatti chiave); fallback euristico; annullabile, con avanzamento
+- ✅ C3 · Riassunto salvato nei metadati di ChatTrail (mai nei file dei tool), ricercabile, mostrato in cima al reader con stato "superato" se la sessione è cambiata
+- ✅ C4 · "Continua dal riassunto": nuova chat (stesso tool o altro) con Context Pack = riassunto + ultimi turni
+- ✅ C5 · "Condividi contesto…": copia/salva/apri il riassunto o il pack completo, redatto, per un collega o un altro LLM
+- ✅ C6 · Archivio più leggero: copie gzip, senza rumore (hook, payload `model.*`) per Copilot CLI; migrazione delle copie esistenti; ripristino da `.gz`; copia non più sincrona né a ogni modifica
+- ❓ Percorso AI reale (`vscode.lm.sendRequest`) non provato su questo Mac: nessun modello installato (niente Copilot); provato con modello finto nei test unitari e senza AI nei test di integrazione
+- ✅ C7 · Test unitari (modello finto: blocchi, retry JSON, redazione, fallback; archivio gz) + integrazione (comandi, reader, condivisione) · CHANGELOG · README
+
 ## Fasi successive (dopo v0.1)
 - ⏳ Fase 6 LLM (vscode.lm, Ollama) · Fase 7 librerie prompt/codice, Agent Activity, storico per file (status bar/CodeLens) · Fase 8 analytics · Fase 9 export HTML/Obsidian/Notion, Combine · Fase 10 MCP/@chattrail/REST · Fase 11 Cursor/Windsurf/Aider/Gemini/… · Fase 12 KB/sync
 - ⏳ Highlight sintassi nel reader · Confronta sessioni · Walkthrough con media dedicati

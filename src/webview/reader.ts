@@ -100,7 +100,8 @@ function renderHeader(): HTMLElement {
     button('☑ ' + L.select, () => { state.selecting = !state.selecting; state.selected.clear(); render(); }),
     button('📁 ' + L.folder, () => post({ type: 'moveToFolder' })),
     button('🔗 ' + L.link, () => post({ type: 'link' })),
-    button('📂 ' + L.revealFile, () => post({ type: 'revealFile' }), 'btn'));
+    button('📂 ' + L.revealFile, () => post({ type: 'revealFile' }), 'btn'),
+    m.compact ? undefined : button('✨ ' + L.compact, () => post({ type: 'compact' }), 'btn', L.compactTip));
 
   const header = el('header', { class: 'header' },
     el('div', { class: 'badge' }, h.source),
@@ -108,6 +109,7 @@ function renderHeader(): HTMLElement {
     el('div', { class: 'facts' }, facts),
     state.folders.length ? el('div', { class: 'facts' }, '📁 ' + state.folders.join(', ')) : undefined,
     statusChips, tags, desc,
+    renderCompact(),
     h.summary ? el('details', { class: 'summary' }, el('summary', {}, 'Summary'), el('div', {}, h.summary)) : undefined,
     resumeBar);
   if (h.flags?.isArchivedOnly) header.append(el('div', { class: 'banner' }, '🗄 ' + L.archivedBanner));
@@ -117,6 +119,25 @@ function renderHeader(): HTMLElement {
   if (hiddenN) header.append(el('div', { class: 'banner info' }, fmt(L.hidden, hiddenN) + ' — ', button(L.showOriginal, () => { state.showHidden = !state.showHidden; render(); }, 'link')));
   header.append(renderRelations(), renderBookmarks(), renderEntities());
   return header;
+}
+
+function renderCompact(): HTMLElement | undefined {
+  const c = state.meta.compact;
+  if (!c) return undefined;
+  const h = state.header;
+  const outdated = c.sourceUpdatedAt < h.updatedAt;
+  const when = new Date(c.createdAt).toLocaleString();
+  const head = el('summary', {}, '✨ ' + L.compactSummary,
+    el('span', { class: 'muted' }, ` · ${c.mode === 'llm' ? fmt(L.byModel, c.model ?? 'AI') : L.localSummary} · ${when}`),
+    outdated ? el('span', { class: 'warn' }, ` · ⚠ ${L.outdated}`) : undefined);
+  const body = el('div', { class: 'md' });
+  body.innerHTML = safeHtml(c.markdown);
+  const bar = el('div', { class: 'resume-bar' },
+    button('▶ ' + L.continueFromSummary, () => post({ type: 'continueFromSummary' }), 'btn primary'),
+    button('⇪ ' + L.share, () => post({ type: 'shareSummary' })),
+    button('✨ ' + L.compactAgain, () => post({ type: 'compact' })));
+  const box = el('details', { class: 'compact', open: '' }, head, body, bar);
+  return box;
 }
 
 function editInline(target: HTMLElement, value: string, save: (v: string) => void): void {

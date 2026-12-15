@@ -31,6 +31,9 @@ const Msg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('openDiff'), path: z.string(), diff: z.string() }),
   z.object({ type: z.literal('resume') }),
   z.object({ type: z.literal('resumeWith') }),
+  z.object({ type: z.literal('compact') }),
+  z.object({ type: z.literal('continueFromSummary') }),
+  z.object({ type: z.literal('shareSummary') }),
   z.object({ type: z.literal('resumeFrom'), turnIndex: z.number().int() }),
   z.object({ type: z.literal('resumeSelected'), indices: z.array(z.number().int()) }),
   z.object({ type: z.literal('packSelected'), indices: z.array(z.number().int()) }),
@@ -119,6 +122,7 @@ export class ReaderPanel {
         branch: row.git?.branch,
         created: shortDateTime(row.createdAt),
         updated: shortDateTime(row.updatedAt),
+        updatedAt: row.updatedAt,
         models: row.models,
         messages: row.stats.promptCount + row.stats.responseCount,
         tokens: tokens ? `${row.stats.tokensEstimated ? '~' : ''}${num(tokens)}` : undefined,
@@ -203,6 +207,9 @@ export class ReaderPanel {
       case 'openDiff': await openDiff(msg.path, msg.diff); break;
       case 'resume': await this.d.resume.resume(id); break;
       case 'resumeWith': await vscode.commands.executeCommand('chattrail.resumeWith', id); break;
+      case 'compact': await vscode.commands.executeCommand('chattrail.compactSession', id); break;
+      case 'continueFromSummary': await vscode.commands.executeCommand('chattrail.continueFromSummary', id); break;
+      case 'shareSummary': await vscode.commands.executeCommand('chattrail.shareSummary', id); break;
       case 'resumeFrom': await this.d.resume.resume(id, { fromTurn: msg.turnIndex }); break;
       case 'resumeSelected': await this.d.resume.resume(id, { selectedTurns: msg.indices }); break;
       case 'packSelected': {
@@ -260,6 +267,9 @@ function readerStrings(): Record<string, string> {
     packSelected: t('Create Context Pack'), resumeSelected: t('Resume with selected'), cancel: t('Cancel'),
     find: t('Find in session'), wholeWord: t('Whole word'), regex: t('Regex'), results: t('{0} of {1}'),
     hidden: t('Hidden: {0} turns'), showOriginal: t('show the full original conversation'), bookmarks: t('Bookmarks'),
+    compact: t('Compact'), compactTip: t('Summarize this session into a compact context (AI or local)'),
+    compactSummary: t('Compact summary'), compactAgain: t('Compact again'), continueFromSummary: t('Continue from summary'),
+    share: t('Share…'), byModel: t('by {0}'), localSummary: t('local summary, no AI'), outdated: t('outdated: the session continued'),
     description: t('Description'), editDescription: t('Edit description'), save: t('Save'), addTag: t('Add tag'),
     linked: t('Linked sessions'), derived: t('Forks / derived'), parent: t('Derived from'), link: t('Link to session…'),
     revealFile: t('Show source file'), folder: t('Move to folder…'), status: t('Status'), open: t('Open'), resolved: t('Resolved'),

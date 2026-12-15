@@ -459,3 +459,111 @@ describe('copilot agent host (copilot-agent)', () => {
     expect(parseFlatYaml('name: "Fix \\"quotes\\""\ncwd: /a b\nempty:\nsingle: \'it\'\'s\'\n  nested: x')).toEqual({ name: 'Fix "quotes"', cwd: '/a b', single: "it's" });
   });
 });
+
+describe('session compaction', () => {
+  async function agentSession() {
+    const { CopilotAgentAdapter } = await import('../../src/adapters/copilotAgent');
+    const { emptyMetadata } = await import('../../src/core/model');
+    const a = new CopilotAgentAdapter();
+    const file = path.join(FX, 'copilot-agent', 'session-state', 'aaaaaaaa-1111-2222-3333-444444444444', 'events.jsonl');
+    const st = fs.statSync(file);
+    const session = (await a.parse({ path: file, mtimeMs: st.mtimeMs, size: st.size, sourceKey: file }, { maxLineLengthChars: 1e6 })).sessions[0]!;
+    // a secret in the conversation must never reach the model
+    session.turns[0]!.parts.push({ kind: 'text', text: 'my key is sk-proj-abcdefghijklmnopqrstuvwxyz123456' });
+    return { session, meta: emptyMetadata(session.id) };
+  }
+  const reply = (n: number) => JSON.stringify({ goal: 'Fix cart rounding', summary: `state after part ${n}`, decisions: ['Use integer cents — avoids float drift'], files: ['src/cart.ts — rounding'], open_problems: n === 1 ? [] : ['npm test fails on empty cart'], next_steps: ['Fix the empty cart test'], facts: ['Run tests with npm test'] });
+
+  it('summarizes in rolling chunks with a model, redacting secrets and carrying the state forward', async () => {
+    const { compactSession } = await import('../../src/services/compactor');
+    const { session, meta } = await agentSession();
+    const prompts: string[] = [];
+    const model = { id: 'test/fake', name: 'Fake', maxInputTokens: 8000, send: async (p: string) => { prompts.push(p); return 'Here you go:\n```json\n' + reply(prompts.length) + '\n```'; } };
+    const progress: string[] = [];
+    const c = await compactSession(session, meta, { model, maxChunkTokens: 60, onProgress: (d, t) => progress.push(`${d}/${t}`) });
+    expect(c.mode).toBe('llm');
+    expect(prompts.length).toBeGreaterThan(1);
+    expect(c.calls).toBe(prompts.length);
+    expect(prompts.join('\n')).not.toContain('sk-proj-abcdefghijklmnopqrstuvwxyz123456');
+    expect(c.redactions).toBe(1);
+    expect(prompts[1]).toContain('state after part 1'); // rolling state
+    expect(progress.at(-1)).toBe(`${prompts.length}/${prompts.length}`);
+    expect(c.markdown).toContain('**Goal:** Fix cart rounding');
+    expect(c.markdown).toContain('### Open problems\n- npm test fails on empty cart');
+    expect(c.markdown).toContain('### Key facts');
+    expect(c.sourceUpdatedAt).toBe(session.updatedAt);
+  });
+
+  it('retries once on invalid JSON, falls back to the heuristic summary on failure, and honors cancel', async () => {
+    const { compactSession } = await import('../../src/services/compactor');
+    const { session, meta } = await agentSession();
+    let n = 0;
+    const flaky = { id: 'x/y', name: 'Flaky', maxInputTokens: 100_000, send: async () => (++n === 1 ? 'sorry, no' : reply(1)) };
+    const ok = await compactSession(session, meta, { model: flaky });
+    expect(ok.mode).toBe('llm');
+    expect(n).toBe(2);
+    let reason = '';
+    const broken = { id: 'x/z', name: 'Broken', maxInputTokens: 100_000, send: async () => { throw new Error('quota exceeded'); } };
+    const fb = await compactSession(session, meta, { model: broken, onFallback: (r) => (reason = r) });
+    expect(fb.mode).toBe('heuristic');
+    expect(reason).toBe('quota exceeded');
+    expect(fb.markdown).toMatch(/### Summary/);
+    const none = await compactSession(session, meta);
+    expect(none.mode).toBe('heuristic');
+    const ac = new AbortController();
+    ac.abort();
+    await expect(compactSession(session, meta, { model: flaky, signal: ac.signal })).rejects.toThrow('cancelled');
+  });
+
+  it('a Context Pack built from a summary carries it plus the last turns', async () => {
+    const { session, meta } = await agentSession();
+    const pack = buildContextPack([{ session, meta, compact: { markdown: '**Goal:** Fix cart rounding\n\n### Next steps\n- Fix the empty cart test\n', mode: 'llm' } }], { profile: 'balanced', redact: true });
+    expect(pack.mode).toBe('llm');
+    expect(pack.markdown).toContain('## Summary\n**Goal:** Fix cart rounding');
+    expect(pack.markdown).toContain('## Last turns (verbatim)');
+    expect(pack.markdown).not.toContain('## Relevant commands');
+  });
+});
+
+describe('lighter archive', () => {
+  it('stores gzip copies without noise, restores from them, and compresses 0.1.x copies', async () => {
+    const zlib = await import('node:zlib');
+    const work = tmp();
+    fs.cpSync(path.join(FX, 'copilot-agent', 'session-state'), work, { recursive: true });
+    const archiveDir = path.join(tmp(), 'archive');
+    const db = await openDatabase(':memory:');
+    migrate(db);
+    const repo = new Repository(db);
+    const idx = new Indexer(repo, new AdapterRegistry(), () => ({
+      enabled: (id) => id === 'copilot-agent',
+      options: () => ({ pathOverride: work, maxLineLengthChars: 1e6 }),
+      archiveEnabled: true,
+    }), archiveDir);
+    await idx.runFull();
+    const id = 'copilot-agent:aaaaaaaa-1111-2222-3333-444444444444';
+    const gz = path.join(archiveDir, 'copilot-agent', 'aaaaaaaa-1111-2222-3333-444444444444', 'events.jsonl.gz');
+    const copy = zlib.gunzipSync(fs.readFileSync(gz)).toString('utf8');
+    expect(copy).toContain('user.message');
+    expect(copy).not.toContain('hook.start');
+    expect(copy.split('\n').filter(Boolean).length).toBe(23); // 25 events - 2 hook lines
+    // the session disappears at the source → archived-only, then a rebuild restores it from the .gz
+    fs.rmSync(path.join(work, 'aaaaaaaa-1111-2222-3333-444444444444'), { recursive: true });
+    await idx.runFull();
+    expect(repo.getRow(id)?.flags.isArchivedOnly).toBe(true);
+    repo.clearDerived();
+    await idx.runFull();
+    const restored = repo.getRow(id)!;
+    expect(restored.flags.isArchivedOnly).toBe(true);
+    expect(repo.getTurns(id).length).toBe(4);
+    // an uncompressed copy from 0.1.x is compressed in place and the index updated
+    const old = path.join(archiveDir, 'claude', 'p', 'x.jsonl');
+    fs.mkdirSync(path.dirname(old), { recursive: true });
+    fs.writeFileSync(old, '{"a":1}\n'.repeat(2000));
+    repo.setKv('archive.index', JSON.stringify({ ...JSON.parse(repo.getKv('archive.index')!), 'claude:x': { adapterId: 'claude', archivePath: old, originalPath: '/gone/x.jsonl' } }));
+    const r = await idx.compressArchive();
+    expect(r.files).toBe(1);
+    expect(r.after).toBeLessThan(r.before);
+    expect(fs.existsSync(old)).toBe(false);
+    expect(JSON.parse(repo.getKv('archive.index')!)['claude:x'].archivePath).toBe(old + '.gz');
+  });
+});

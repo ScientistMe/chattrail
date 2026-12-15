@@ -106,7 +106,23 @@ export interface SessionMetadata {
   lastResumedAt?: string;
   resumeHistory: ResumeRecord[];
   parent?: { sessionId: string; fromTurn?: string };
+  /** compact summary made by ChatTrail (never written to the tool's files) */
+  compact?: CompactSummary;
   updatedAt: string;
+}
+
+export interface CompactSummary {
+  markdown: string;
+  mode: 'llm' | 'heuristic';
+  model?: string;
+  createdAt: string;
+  /** session.updatedAt when the summary was made: a newer session means the summary is outdated */
+  sourceUpdatedAt: string;
+  turns: number;
+  tokens: number;
+  /** model calls made */
+  calls?: number;
+  redactions?: number;
 }
 
 export interface SmartFolderQuery {

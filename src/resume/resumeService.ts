@@ -24,6 +24,8 @@ export interface ResumeOptions {
   targetId?: string;
   strategy?: Strategy;
   fork?: boolean;
+  /** build the pack from the session's compact summary (+ last turns) instead of the heuristic sections */
+  useSummary?: boolean;
 }
 
 export interface TargetOption {
@@ -55,7 +57,7 @@ export function packStrings(): PackStrings {
     sections: {
       summary: t('Summary'), decisions: t('Decisions'), files: t('Files touched'), commands: t('Relevant commands'),
       openErrors: t('Open problems'), next: t('Next steps'), notes: t('User notes'), lastTurns: t('Last turns (verbatim)'),
-      appendix: t('Appendix: full transcript'), sessions: t('Sessions'),
+      appendix: t('Appendix: full transcript'), sessions: t('Sessions'), goal: t('Goal'), facts: t('Key facts'),
     },
     you: t('You'),
     promptsOnlyBanner: t('Note: only the user prompts of this session are readable.'),
@@ -186,7 +188,9 @@ export class ResumeService {
       // FR-RES-041
       const s = this.repo.getSession(id);
       if (!s) continue;
-      inputs.push({ session: s, meta: this.meta.get(id), fromTurn: sessionIds.length === 1 ? o.fromTurn : undefined, selectedTurns: sessionIds.length === 1 ? o.selectedTurns : undefined });
+      const meta = this.meta.get(id);
+      const compact = o.useSummary && meta.compact ? { markdown: meta.compact.markdown, mode: meta.compact.mode } : undefined;
+      inputs.push({ session: s, meta, compact, fromTurn: sessionIds.length === 1 ? o.fromTurn : undefined, selectedTurns: sessionIds.length === 1 ? o.selectedTurns : undefined });
     }
     if (!inputs.length) throw new Error(t('Session not found'));
     return buildContextPack(inputs, {
@@ -229,7 +233,7 @@ export class ResumeService {
     const all = this.options(session);
     let chosen: TargetOption | undefined;
     if (o.targetId) chosen = all.find((x) => x.targetId === o.targetId && (!o.strategy || x.strategy === o.strategy) && x.available);
-    else if (o.fromTurn !== undefined || o.selectedTurns?.length || o.includeSessions?.length) {
+    else if (o.useSummary || o.fromTurn !== undefined || o.selectedTurns?.length || o.includeSessions?.length) {
       chosen = await this.pickTarget(session, true);
     } else chosen = this.bestOption(session);
     if (!chosen) return;

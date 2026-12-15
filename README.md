@@ -117,9 +117,19 @@ You can also resume **from a specific message**, from **selected messages**, or 
 
 ![Resume with…: every available target, from native resume to a hand-over with context](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/resume.gif)
 
+## ✨ Compact a session
+
+Long agent sessions grow to thousands of messages and tens of megabytes. **Compact Session** (right-click a session, or ✨ in the reader) turns one into a short briefing: goal, current state, decisions and why, important files, open problems, next steps and key facts.
+
+- **With AI**: uses a model you already have in VS Code (Copilot, Claude, …), chosen once with **Choose AI Model…**. Huge sessions are read in parts and the summary is refined part by part. ChatTrail asks before sending a session to a provider and **masks secrets** first.
+- **Without AI**: pick *No AI* and the summary is built locally; nothing leaves your machine.
+- **Continue from summary**: start a new chat, in the same tool or another, carrying the summary and the last messages instead of the whole history.
+- **Share context**: copy or save the summary or a full Context Pack for a colleague or another AI chat, always redacted.
+- The summary is shown at the top of the reader, is **searchable**, and is marked *outdated* when the session goes on. It is stored by ChatTrail: the tools' own files are never changed.
+
 ## 🗄️ Archive and multi-window
 
-- **Archive**: ChatTrail keeps a local copy of every session file it indexes. If a tool deletes or rotates its history, the chat stays in your library, marked *archived*.
+- **Archive**: ChatTrail keeps a compressed local copy of every session file it indexes (noise such as Copilot CLI hook payloads is dropped). If a tool deletes or rotates its history, the chat stays in your library, marked *archived*.
 - **Multiple windows**: one window indexes and every window stays in sync. Tag a chat in one window and it shows up in the others within seconds.
 - **Share between editors**: point `chattrail.sharedDataDir` at the same folder in VS Code, Cursor and Windsurf to share one library.
 - **Backup**: tags, folders and notes are stored in SQLite and mirrored to a JSON file with 10 rotating backups. Use **Export / Import Metadata** to move them to another machine.

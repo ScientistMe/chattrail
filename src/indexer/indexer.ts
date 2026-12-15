@@ -2,6 +2,10 @@
 import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as readline from 'node:readline';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import * as zlib from 'node:zlib';
 import type { AdapterOptions, DiscoveredFile, SourceAdapter } from '../adapters/adapter';
 import { statFile } from '../adapters/adapter';
 import type { AdapterRegistry } from '../adapters/registry';
@@ -10,6 +14,9 @@ import { yieldNow } from '../core/util';
 import type { Repository } from '../storage/repository';
 
 const log = new Logger('indexer');
+
+/** A live session changes every few seconds: its archive copy is refreshed at most this often. */
+const ARCHIVE_REFRESH_MS = 10 * 60_000;
 
 export interface IndexerConfig {
   enabled(sourceId: string): boolean;
@@ -111,6 +118,7 @@ export class Indexer extends EventEmitter {
       if (!signal.aborted) {
         await this.handleDeleted(seen);
         await this.restoreArchivedOnly();
+        if (cfg.archiveEnabled) await this.compressArchive(); // 0.1.x copies were uncompressed
       }
       this.progress = { done: work.length, total: work.length };
       this.emit('progress', this.progress);
@@ -159,7 +167,7 @@ export class Indexer extends EventEmitter {
         this.repo.upsertSession(s);
         st.sessions++;
         this.emit('sessionIndexed', s.id);
-        if (this.cfg().archiveEnabled) this.archive(a.id, s.id, f.path);
+        if (this.cfg().archiveEnabled) await this.archive(a.id, s.id, f.path);
       }
       for (const w of res.warnings.slice(0, 20)) log.debug('parse warning', w);
       if (!res.sessions.length && f.size > 4096) {
@@ -191,29 +199,98 @@ export class Indexer extends EventEmitter {
     this.repo.setKv('archive.index', JSON.stringify(idx));
   }
 
-  private archive(adapterId: string, sessionId: string, file: string): void {
+  /** Archive copy (FR-SES-080): gzip, without the lines the adapter marks as noise, refreshed at most every 10 minutes. */
+  private async archive(adapterId: string, sessionId: string, file: string): Promise<void> {
     try {
       const idx = this.archiveIndex();
       // keep parent dir + basename: adapters derive ids from them (e.g. Claude <id>.jsonl, Cline <taskId>/…)
-      const dest = path.join(this.archiveDir, adapterId, path.basename(path.dirname(file)), path.basename(file));
+      const dest = path.join(this.archiveDir, adapterId, path.basename(path.dirname(file)), path.basename(file) + '.gz');
       const src = fs.statSync(file);
-      let copy = true;
+      let current: fs.Stats | undefined;
       try {
-        const d = fs.statSync(dest);
-        copy = d.size !== src.size || d.mtimeMs < src.mtimeMs;
+        current = fs.statSync(dest);
       } catch {
         /* missing */
       }
-      if (copy) {
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(file, dest);
-      }
-      if (!idx[sessionId]) {
+      const stale = !current || (current.mtimeMs < src.mtimeMs && Date.now() - current.mtimeMs >= ARCHIVE_REFRESH_MS);
+      if (stale) await this.writeArchive(adapterId, file, dest);
+      const prev = idx[sessionId];
+      if (!prev || prev.archivePath !== dest) {
+        if (prev && prev.archivePath !== dest) fs.rmSync(prev.archivePath, { force: true }); // uncompressed copy from 0.1.x
         idx[sessionId] = { adapterId, archivePath: dest, originalPath: file };
         this.saveArchiveIndex(idx);
       }
     } catch (e) {
       log.debug('archive failed', { sessionId, error: (e as Error).message });
+    }
+  }
+
+  private async writeArchive(adapterId: string, src: string, dest: string): Promise<void> {
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    const tmp = `${dest}.${process.pid}.tmp`;
+    const keep = this.registry.get(adapterId)?.archiveKeep;
+    try {
+      if (keep && src.endsWith('.jsonl')) {
+        const rl = readline.createInterface({ input: fs.createReadStream(src), crlfDelay: Infinity });
+        const lines = async function* () {
+          for await (const l of rl) if (keep(l)) yield l + '\n';
+        };
+        await pipeline(Readable.from(lines()), zlib.createGzip(), fs.createWriteStream(tmp));
+      } else await pipeline(fs.createReadStream(src), zlib.createGzip(), fs.createWriteStream(tmp));
+      fs.renameSync(tmp, dest);
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+  }
+
+  /** Compress archive copies left uncompressed by 0.1.x (and drop their noise). Safe to run repeatedly. */
+  async compressArchive(): Promise<{ files: number; before: number; after: number }> {
+    const idx = this.archiveIndex();
+    const r = { files: 0, before: 0, after: 0 };
+    for (const [id, e] of Object.entries(idx)) {
+      try {
+        if (e.archivePath.endsWith('.gz')) {
+          const n = fs.statSync(e.archivePath).size;
+          r.before += n;
+          r.after += n;
+          continue;
+        }
+        if (!fs.existsSync(e.archivePath)) continue;
+        const dest = e.archivePath + '.gz';
+        r.before += fs.statSync(e.archivePath).size;
+        await this.writeArchive(e.adapterId, e.archivePath, dest);
+        fs.rmSync(e.archivePath, { force: true });
+        r.after += fs.statSync(dest).size;
+        r.files++;
+        idx[id] = { ...e, archivePath: dest };
+        if (this.repo.getRow(id)?.flags.isArchivedOnly) this.repo.markArchivedOnly(id, dest);
+        this.saveArchiveIndex(idx);
+        await yieldNow();
+      } catch (err) {
+        log.debug('archive compression failed', { id, error: (err as Error).message });
+      }
+    }
+    if (r.files) log.info('archive compressed', r);
+    return r;
+  }
+
+  /** Parse an archived copy (gzip copies are inflated next to the archive, keeping dir + basename for the adapter). */
+  private async parseArchived(a: SourceAdapter, archivePath: string) {
+    if (!archivePath.endsWith('.gz')) {
+      const f = statFile(archivePath);
+      return f ? a.parse(f, this.cfg().options(a.id)) : undefined;
+    }
+    const tmp = path.join(this.archiveDir, '.restore', path.basename(path.dirname(archivePath)), path.basename(archivePath, '.gz'));
+    fs.mkdirSync(path.dirname(tmp), { recursive: true });
+    try {
+      await pipeline(fs.createReadStream(archivePath), zlib.createGunzip(), fs.createWriteStream(tmp));
+      const f = statFile(tmp);
+      if (!f) return undefined;
+      const res = await a.parse(f, this.cfg().options(a.id));
+      for (const s of res.sessions) s.sourceFile = archivePath;
+      return res;
+    } finally {
+      fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
     }
   }
 
@@ -240,11 +317,10 @@ export class Indexer extends EventEmitter {
     for (const [id, e] of Object.entries(idx)) {
       if (this.repo.getRow(id) || fs.existsSync(e.originalPath) || !fs.existsSync(e.archivePath)) continue;
       const a = this.registry.get(e.adapterId);
-      const f = statFile(e.archivePath);
-      if (!a || !f) continue;
+      if (!a) continue;
       try {
-        const res = await a.parse(f, this.cfg().options(a.id));
-        for (const s of res.sessions) {
+        const res = await this.parseArchived(a, e.archivePath);
+        for (const s of res?.sessions ?? []) {
           s.flags.isArchivedOnly = true;
           this.repo.upsertSession(s);
         }

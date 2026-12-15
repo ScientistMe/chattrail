@@ -478,6 +478,43 @@ exports.run = async function run() {
     }, 'reader tab', 5000);
   });
 
+  // ---- compaction ----
+  await step('compact without AI stores a searchable local summary', async () => {
+    await vscode.workspace.getConfiguration('chattrail').update('llm.model', 'none', vscode.ConfigurationTarget.Global);
+    await exec('chattrail.compactSession', A);
+    const c = await waitFor(() => meta.get(A).compact, 'compact stored');
+    assert.strictEqual(c.mode, 'heuristic');
+    assert.ok(c.markdown.includes('### '), c.markdown);
+    assert.strictEqual(c.sourceUpdatedAt, store.get(A).updatedAt);
+  });
+  await step('share context: summary and pack are redacted, file is saved', async () => {
+    await exec('chattrail.shareSummary', A, 'copySummary');
+    const clip = await vscode.env.clipboard.readText();
+    assert.ok(clip.startsWith('# '), clip.slice(0, 80));
+    assert.ok(!clip.includes('sk-ant-REDACTME'), 'summary redacted');
+    const file = path.join(process.env.CHATTRAIL_HOME, 'shared.md');
+    await exec('chattrail.shareSummary', A, 'save', file);
+    assert.ok(fs.readFileSync(file, 'utf8').startsWith('# '));
+    await exec('chattrail.shareSummary', A, 'copyPack');
+    const pack = await vscode.env.clipboard.readText();
+    assert.ok(pack.startsWith(`<!-- chattrail:resume:${A}`), pack.slice(0, 80));
+    assert.ok(!pack.includes('sk-ant-REDACTME'), 'pack redacted');
+  });
+  await step('continue from summary builds the pack from the summary', async () => {
+    await vscode.workspace.getConfiguration('chattrail').update('resume.previewPack', 'never', vscode.ConfigurationTarget.Global);
+    await vscode.env.clipboard.writeText('');
+    await exec('chattrail.continueFromSummary', A, 'clipboard', 'clipboard');
+    const pack = await waitFor(async () => (await vscode.env.clipboard.readText()) || undefined, 'pack in clipboard');
+    const first = meta.get(A).compact.markdown.split('\n').find((l) => l.trim());
+    assert.ok(pack.includes(first), 'summary in pack');
+    assert.ok(!/^## Relevant commands/m.test(pack), 'no heuristic pack sections');
+    await vscode.workspace.getConfiguration('chattrail').update('resume.previewPack', undefined, vscode.ConfigurationTarget.Global);
+    await vscode.workspace.getConfiguration('chattrail').update('llm.model', undefined, vscode.ConfigurationTarget.Global);
+  });
+  await step('compress archive command runs', async () => {
+    await exec('chattrail.compactArchive');
+  });
+
   if (failures.length) throw new Error(`${failures.length} integration step(s) failed: ${failures.join(' | ')}`);
   console.log('[it] all integration checks passed');
 };

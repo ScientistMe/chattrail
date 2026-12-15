@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- **Compact a session**: a short briefing of a long chat (goal, state, decisions, files, open problems, next steps, key facts), written by an AI model you choose in VS Code (Copilot, Claude, …) or built locally without AI. Very large sessions are summarized part by part. ChatTrail asks before sending a session to a provider and masks secrets first.
+- **Continue from summary**: a new chat in any tool, carrying the summary and the last messages instead of the whole history.
+- **Share context**: copy, save or open the summary or a full Context Pack for a colleague or another AI chat, always redacted.
+- The summary is shown at the top of the reader, is searchable, and is flagged as outdated when the session continues.
+- **Lighter archive**: archive copies are gzip-compressed and Copilot CLI copies drop hook and raw model payloads; copies are refreshed at most every 10 minutes while a session is active. Existing copies are compressed automatically (or with "Compress Archive").
+- New settings and commands: `chattrail.llm.model`, "Choose AI Model…", "Compact Session", "Continue from Summary…", "Share Context…", "Compress Archive".
+
 ## 0.1.2 — 2026-12-15
 Verified on: Claude Code 2.1.345, VS Code 1.130 (Copilot Chat), Copilot CLI agent host (`producer: copilot-agent`, structure probe on a user machine).
 

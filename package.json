@@ -359,6 +359,32 @@
         "category": "ChatTrail"
       },
       {
+        "command": "chattrail.compactSession",
+        "title": "%cmd.compactSession%",
+        "category": "ChatTrail",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "chattrail.continueFromSummary",
+        "title": "%cmd.continueFromSummary%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.shareSummary",
+        "title": "%cmd.shareSummary%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.chooseModel",
+        "title": "%cmd.chooseModel%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.compactArchive",
+        "title": "%cmd.compactArchive%",
+        "category": "ChatTrail"
+      },
+      {
         "command": "chattrail.exportMarkdown",
         "title": "%cmd.exportMarkdown%",
         "category": "ChatTrail",
@@ -610,6 +636,21 @@
           "when": "view == chattrail.sessions && viewItem =~ /^session/"
         },
         {
+          "command": "chattrail.compactSession",
+          "group": "5_ai@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.continueFromSummary",
+          "group": "5_ai@2",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.shareSummary",
+          "group": "5_ai@3",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
           "command": "chattrail.exportMarkdown",
           "group": "5_export@1",
           "when": "view == chattrail.sessions && viewItem =~ /^session/"
@@ -813,6 +854,11 @@
             "cross-tool",
             "never"
           ]
+        },
+        "chattrail.llm.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%cfg.llm.model%"
         },
         "chattrail.resume.packProfile": {
           "type": "string",

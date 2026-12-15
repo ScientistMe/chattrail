@@ -61,3 +61,10 @@ pre.out { opacity: 0.85; }
 mark.hit { background: var(--vscode-editor-findMatchHighlightBackground); color: inherit; }
 mark.hit.current { background: var(--vscode-editor-findMatchBackground); outline: 1px solid var(--vscode-editor-findMatchBorder, transparent); }
 .empty { color: var(--vscode-descriptionForeground); }
+.compact { margin-top: 10px; padding: 8px 12px; border: 1px solid var(--vscode-focusBorder); border-radius: 4px; background: var(--vscode-textBlockQuote-background); }
+.compact > summary { cursor: pointer; font-weight: 600; }
+.compact .muted { font-weight: normal; opacity: 0.75; }
+.compact .warn { font-weight: normal; color: var(--vscode-editorWarning-foreground); }
+.compact .md { margin-top: 6px; }
+.compact .md h3 { font-size: 13px; margin: 10px 0 4px; }
+.compact .resume-bar { margin-top: 8px; }

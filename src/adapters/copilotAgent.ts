@@ -64,6 +64,11 @@ export class CopilotAgentAdapter implements SourceAdapter {
     }
   }
 
+  /** Hooks and raw `model.*` payloads are most of the size and the parser ignores them. */
+  archiveKeep(line: string): boolean {
+    return !/^\s*\{\s*"type"\s*:\s*"(?:hook\.|model\.|session\.usage_checkpoint")/.test(line);
+  }
+
   async parse(file: DiscoveredFile, o: AdapterOptions): Promise<ParseResult> {
     const warnings: ParseWarning[] = [];
     const dir = path.dirname(file.path);

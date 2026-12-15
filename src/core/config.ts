@@ -11,6 +11,8 @@ const c = () => vscode.workspace.getConfiguration('chattrail');
 export const config = {
   get enabled(): boolean { return c().get('enabled', true); },
   get scope(): 'workspace' | 'all' { return c().get('scope', 'workspace'); },
+  /** '' = ask on first use, 'none' = no AI, or '<vendor>/<id>' */
+  get llmModel(): string { return c().get('llm.model', ''); },
   sourceEnabled(id: string): boolean { return c().get(`sources.${id}.enabled`, true); },
   sourcePath(id: string): string { return c().get(`sources.${id}.path`, ''); },
   get maxLineLengthChars(): number { return c().get('maxLineLengthChars', 1_000_000); },

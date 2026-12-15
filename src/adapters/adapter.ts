@@ -45,6 +45,8 @@ export interface SourceAdapter {
   discover(opts: AdapterOptions, signal?: AbortSignal): AsyncIterable<DiscoveredFile>;
   parse(file: DiscoveredFile, opts: AdapterOptions, signal?: AbortSignal): Promise<ParseResult>;
   watchSpecs(opts: AdapterOptions): WatchSpec[];
+  /** archive copies keep only the JSONL lines this returns true for (drop noise the parser ignores anyway) */
+  archiveKeep?(line: string): boolean;
 }
 
 export function statFile(p: string, sourceKey = p): DiscoveredFile | undefined {
