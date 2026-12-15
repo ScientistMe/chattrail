@@ -926,6 +926,17 @@
           "scope": "machine",
           "markdownDescription": "%cfg.srcpath.copilot%"
         },
+        "chattrail.sources.copilot-agent.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.src.copilot-agent%"
+        },
+        "chattrail.sources.copilot-agent.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.srcpath.copilot-agent%"
+        },
         "chattrail.sources.continue.enabled": {
           "type": "boolean",
           "default": true,

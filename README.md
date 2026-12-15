@@ -9,7 +9,7 @@
 
 You solved that bug with Claude Code last Tuesday. Or was it Codex? Copilot Chat? It was in another project, and the history panel only shows the current one.
 
-ChatTrail indexes the chat history of **Claude Code, OpenAI Codex, GitHub Copilot Chat, Continue, Cline, Roo Code and Kilo Code**, across all your projects, into one library you can search as you type, organize like bookmarks, and **resume with one click**. You can resume in the tool that created the chat, or hand the conversation over to a different assistant.
+ChatTrail indexes the chat history of **Claude Code, OpenAI Codex, GitHub Copilot (Chat and CLI agent), Continue, Cline, Roo Code and Kilo Code**, across all your projects, into one library you can search as you type, organize like bookmarks, and **resume with one click**. You can resume in the tool that created the chat, or hand the conversation over to a different assistant.
 
 It runs locally, makes no network calls, and **never modifies your AI tools' files**.
 
@@ -36,6 +36,7 @@ It runs locally, makes no network calls, and **never modifies your AI tools' fil
 | **Claude Code** (extension and CLI) | ✅ | ✅ native, or `claude --resume` | ✅ |
 | **OpenAI Codex** (CLI and IDE) | ✅ | ✅ `codex resume` | ✅ |
 | **GitHub Copilot Chat** | ✅ | new chat with context | ✅ |
+| **GitHub Copilot CLI / agent sessions** (also VS Code chats run on the Copilot CLI agent) | ✅ | `copilot --resume` | ✅ |
 | **Continue** | ✅ | new chat with context | ✅ |
 | **Cline / Roo Code / Kilo Code** | ✅ (preview) | new chat with context | ✅ |
 | Gemini CLI · Aider | — | — | ✅ as resume targets |
@@ -165,7 +166,7 @@ VS Code **1.101** or later (also Cursor, Windsurf and VSCodium via Open VSX). Fu
 ## FAQ
 
 **Where does ChatTrail find my chats?**
-In each tool's own history folder: for example `~/.claude/projects` for Claude Code, `~/.codex/sessions` for Codex, and VS Code's workspace storage for Copilot Chat. Run **ChatTrail: Detect Sources** to see what was found, and use `chattrail.sources.<tool>.path` for custom locations.
+In each tool's own history folder: for example `~/.claude/projects` for Claude Code, `~/.codex/sessions` for Codex, VS Code's workspace storage for Copilot Chat and `~/.copilot/session-state` for Copilot CLI and agent sessions. Run **ChatTrail: Detect Sources** to see what was found, and use `chattrail.sources.<tool>.path` for custom locations.
 
 **My list only shows a few sessions.**
 By default the list shows the sessions of the open workspace, and a message tells you how many are hidden. Click the 🌐 globe button or tick *All workspaces* in the filters. Search always looks in every workspace.
@@ -183,4 +184,4 @@ ChatTrail is open source under the MIT license: [github.com/ScientistMe/chattrai
 
 ---
 
-🇮🇹 **In italiano.** ChatTrail raccoglie in un'unica sidebar le chat di Claude Code, Codex, Copilot Chat, Continue e Cline, di tutti i tuoi progetti. Puoi cercarle mentre scrivi, organizzarle con preferiti, tag e cartelle, e riprenderle con un clic, anche in un assistente diverso. Funziona in locale, in sola lettura e senza inviare dati. L'interfaccia è disponibile in italiano.
+🇮🇹 **In italiano.** ChatTrail raccoglie in un'unica sidebar le chat di Claude Code, Codex, Copilot (Chat e CLI/agent), Continue e Cline, di tutti i tuoi progetti. Puoi cercarle mentre scrivi, organizzarle con preferiti, tag e cartelle, e riprenderle con un clic, anche in un assistente diverso. Funziona in locale, in sola lettura e senza inviare dati. L'interfaccia è disponibile in italiano.

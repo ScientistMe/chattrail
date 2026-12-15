@@ -84,6 +84,8 @@
   "cfg.srcpath.codex": "Override the Codex data path.",
   "cfg.src.copilot": "Index Copilot Chat sessions.",
   "cfg.srcpath.copilot": "Override the Copilot Chat data path.",
+  "cfg.src.copilot-agent": "Index Copilot CLI / agent sessions sessions.",
+  "cfg.srcpath.copilot-agent": "Override the Copilot CLI / agent sessions data path.",
   "cfg.src.continue": "Index Continue sessions.",
   "cfg.srcpath.continue": "Override the Continue data path.",
   "cfg.src.cline": "Index Cline sessions.",

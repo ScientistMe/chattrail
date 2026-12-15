@@ -4,12 +4,13 @@ import { clineAdapters } from './cline';
 import { CodexAdapter } from './codex';
 import { ContinueAdapter } from './continue';
 import { CopilotAdapter } from './copilot';
+import { CopilotAgentAdapter } from './copilotAgent';
 
 export class AdapterRegistry {
   private adapters = new Map<string, SourceAdapter>();
 
   constructor() {
-    for (const a of [new ClaudeAdapter(), new CodexAdapter(), new CopilotAdapter(), new ContinueAdapter(), ...clineAdapters()]) this.register(a);
+    for (const a of [new ClaudeAdapter(), new CodexAdapter(), new CopilotAdapter(), new CopilotAgentAdapter(), new ContinueAdapter(), ...clineAdapters()]) this.register(a);
   }
 
   /** FR-API-001: third-party adapters register here too. */

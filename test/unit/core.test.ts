@@ -26,7 +26,7 @@ async function setup() {
   const repo = new Repository(db);
   const dir = tmp();
   const reg = new AdapterRegistry();
-  const roots: Record<string, string> = { claude: 'claude', codex: 'codex', copilot: 'copilot', continue: 'continue/sessions', cline: 'cline/tasks' };
+  const roots: Record<string, string> = { claude: 'claude', codex: 'codex', copilot: 'copilot', continue: 'continue/sessions', cline: 'cline/tasks', 'copilot-agent': 'copilot-agent/session-state' };
   const indexer = new Indexer(repo, reg, () => ({
     enabled: (id) => id in roots,
     options: (id) => ({ pathOverride: path.join(FX, roots[id] ?? 'none'), maxLineLengthChars: 1_000_000 }),
@@ -56,14 +56,14 @@ describe('indexing pipeline', () => {
     await indexer.runFull();
     expect(hashTree(FX)).toBe(before);
     const rows = repo.listRows();
-    expect(rows.map((r) => r.source).sort()).toEqual(['claude', 'cline', 'codex', 'continue', 'copilot', 'copilot']);
+    expect(rows.map((r) => r.source).sort()).toEqual(['claude', 'cline', 'codex', 'continue', 'copilot', 'copilot', 'copilot-agent']);
     expect(rows[0]!.updatedAt >= rows[rows.length - 1]!.updatedAt).toBe(true);
     // second pass parses nothing
     let parsed = 0;
     indexer.on('sessionIndexed', () => parsed++);
     await indexer.runFull();
     expect(parsed).toBe(0);
-    expect(indexer.archiveStats().sessions).toBe(6);
+    expect(indexer.archiveStats().sessions).toBe(7);
   });
 
   it('keeps sessions deleted at the source as archived-only (FR-SES-081)', async () => {
@@ -421,5 +421,41 @@ describe('copilot operation log', () => {
     const r2 = await a.parse({ path: odd, mtimeMs: so.mtimeMs, size: so.size, sourceKey: odd }, { maxLineLengthChars: 1_000_000 });
     expect(r2.sessions).toHaveLength(0);
     expect(r2.warnings.at(-1)?.message).toMatch(/no messages recognized .*keys: version,turns/);
+  });
+});
+
+describe('copilot agent host (copilot-agent)', () => {
+  it('parses events.jsonl + workspace.yaml: prompts, merged answers, tools, edits, usage; skips sub-agents and locks', async () => {
+    const { CopilotAgentAdapter } = await import('../../src/adapters/copilotAgent');
+    const a = new CopilotAgentAdapter();
+    const opts = { pathOverride: path.join(FX, 'copilot-agent', 'session-state'), maxLineLengthChars: 1e6 };
+    const files: string[] = [];
+    for await (const f of a.discover(opts)) files.push(f.path);
+    expect(files).toHaveLength(1); // .session-operation-locks is not a session
+    const st = fs.statSync(files[0]!);
+    const { sessions } = await a.parse({ path: files[0]!, mtimeMs: st.mtimeMs, size: st.size, sourceKey: files[0]! }, opts);
+    const s = sessions[0]!;
+    expect(s.id).toBe('copilot-agent:aaaaaaaa-1111-2222-3333-444444444444');
+    expect(s.title).toBe('Fix cart total rounding');
+    expect(s.workspace?.name).toBe('shop');
+    expect(s.git).toMatchObject({ branch: 'feature/cart', commit: 'abc1234', remote: 'acme/shop' });
+    expect(s.createdAt).toBe('2026-12-14T09:00:00.000Z');
+    expect(s.updatedAt).toBe('2026-12-14T09:20:00.000Z');
+    expect(s.turns.map((t) => t.label)).toEqual(['P1', 'R1', 'P2', 'R2']);
+    expect(s.stats).toMatchObject({ promptCount: 2, responseCount: 2, tokensIn: 2000, tokensOut: 400, tokensEstimated: false });
+    const r1 = s.turns[1]!.parts;
+    expect(r1.map((p) => p.kind)).toEqual(['thinking', 'text', 'toolCall', 'fileEdit', 'command', 'text', 'code']);
+    expect(r1.find((p) => p.kind === 'command')).toMatchObject({ command: 'npm test -- cart', exitCode: 0 });
+    expect(r1.find((p) => p.kind === 'fileEdit')).toMatchObject({ path: '/work/shop/src/cart.ts', op: 'edit' });
+    const all = JSON.stringify(s.turns);
+    expect(all).not.toContain('helper agent'); // sub-agent prompt/output excluded
+    expect(all).not.toContain('<context>'); // the raw prompt, not the transformed one
+    expect(s.turns[3]!.parts.map((p) => p.kind)).toEqual(['text', 'command', 'error']);
+    expect(s.models.length).toBe(2);
+  });
+
+  it('parseFlatYaml reads quoted and plain values', async () => {
+    const { parseFlatYaml } = await import('../../src/adapters/copilotAgent');
+    expect(parseFlatYaml('name: "Fix \\"quotes\\""\ncwd: /a b\nempty:\nsingle: \'it\'\'s\'\n  nested: x')).toEqual({ name: 'Fix "quotes"', cwd: '/a b', single: "it's" });
   });
 });

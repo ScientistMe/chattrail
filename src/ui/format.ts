@@ -38,6 +38,7 @@ export const SOURCE_ICONS: Record<string, string> = {
   claude: 'sparkle',
   codex: 'terminal',
   copilot: 'copilot',
+  'copilot-agent': 'copilot',
   continue: 'debug-continue',
   cline: 'robot',
   roo: 'robot',

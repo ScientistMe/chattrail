@@ -84,6 +84,8 @@
   "cfg.srcpath.codex": "Sovrascrivi il percorso dati di Codex.",
   "cfg.src.copilot": "Indicizza le sessioni di Copilot Chat.",
   "cfg.srcpath.copilot": "Sovrascrivi il percorso dati di Copilot Chat.",
+  "cfg.src.copilot-agent": "Indicizza le sessioni di Copilot CLI / agent sessions.",
+  "cfg.srcpath.copilot-agent": "Sovrascrivi il percorso dati di Copilot CLI / agent sessions.",
   "cfg.src.continue": "Indicizza le sessioni di Continue.",
   "cfg.srcpath.continue": "Sovrascrivi il percorso dati di Continue.",
   "cfg.src.cline": "Indicizza le sessioni di Cline.",

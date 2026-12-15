@@ -1,0 +1,12 @@
+id: aaaaaaaa-1111-2222-3333-444444444444
+cwd: /work/shop
+git_root: /work/shop
+repository: acme/shop
+host_type: github
+branch: feature/cart
+client_name: vscode
+name: Fix cart total rounding
+user_named: false
+summary_count: 0
+created_at: 2026-12-14T09:00:00.000Z
+updated_at: 2026-12-14T09:20:00.000Z

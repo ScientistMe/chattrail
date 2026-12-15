@@ -89,7 +89,7 @@ SETTINGS = [
  ("sharedDataDir","string","","Share cache, metadata and archive between VS Code, Cursor, Windsurf.","Condividi cache, metadati e archivio tra VS Code, Cursor, Windsurf.",None),
  ("logLevel","string","INFO","Log level.","Livello di log.",["DEBUG","INFO","WARN","ERROR"]),
 ]
-SOURCES = [("claude","Claude Code"),("codex","Codex"),("copilot","Copilot Chat"),("continue","Continue"),("cline","Cline"),("roo","Roo Code"),("kilo","Kilo Code")]
+SOURCES = [("claude","Claude Code"),("codex","Codex"),("copilot","Copilot Chat"),("copilot-agent","Copilot CLI / agent sessions"),("continue","Continue"),("cline","Cline"),("roo","Roo Code"),("kilo","Kilo Code")]
 
 en, it = {}, {}
 commands = []

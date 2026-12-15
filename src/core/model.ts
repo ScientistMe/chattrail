@@ -147,7 +147,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
   copilot: 'Copilot Chat',
-  'copilot-agent': 'Copilot (agent)',
+  'copilot-agent': 'Copilot CLI',
   cline: 'Cline',
   roo: 'Roo Code',
   kilo: 'Kilo Code',

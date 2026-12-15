@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.2 — 2026-12-15
+- **New source: GitHub Copilot CLI and agent sessions** (`~/.copilot/session-state`). Copilot chats in VS Code that run on the Copilot CLI agent are stored there, not in VS Code's chat storage, so they were missing. ChatTrail indexes their prompts, answers, tool calls, commands, file edits, models, branch and real token counts, and resumes them with `copilot --resume`.
 - Fixed: long GitHub Copilot Chat sessions were missing. VS Code stores each chat as a log that it compacts into one line holding the whole conversation; lines over 1,000,000 characters were skipped, so those chats were dropped without any error. They are now read in full, and existing files are re-read once after the update.
 - A sizeable session file from which no messages can be recognized is now logged and counted in "Detect Sources", instead of being ignored silently.
 - Claude Code sessions are now also read from `~/.config/claude` (XDG location) and from `$CLAUDE_CONFIG_DIR` together with `~/.claude`; Codex from both `$CODEX_HOME` and `~/.codex`. Before, only one folder was read, so sessions written to another one were missing.

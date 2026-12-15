@@ -34,7 +34,7 @@ function merge(dst, k, s) {
 }
 const ss = path.join(root, 'session-state');
 let dirs = [];
-try { dirs = fs.readdirSync(ss).map((n) => path.join(ss, n)).map((p) => ({ p, st: fs.statSync(p) })).sort((a, b) => b.st.mtimeMs - a.st.mtimeMs); } catch { console.log('no ' + ss); process.exit(0); }
+try { dirs = fs.readdirSync(ss).filter((n) => !n.startsWith('.')).map((n) => path.join(ss, n)).map((p) => ({ p, st: fs.statSync(p) })).sort((a, b) => b.st.mtimeMs - a.st.mtimeMs); } catch { console.log('no ' + ss); process.exit(0); }
 console.log(`session-state entries: ${dirs.length} (${dirs.filter((d) => d.st.isDirectory()).length} folders, ${dirs.filter((d) => d.st.isFile()).length} files)`);
 const exts = {};
 for (const d of dirs) if (d.st.isFile()) exts[path.extname(d.p)] = (exts[path.extname(d.p)] ?? 0) + 1;

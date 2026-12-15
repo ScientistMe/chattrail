@@ -62,6 +62,16 @@ export const BUILTIN_RECIPES: Record<string, Recipe> = {
     cli: { args: ['resume', '${sourceSessionId}'], cwd: '${workspacePath}' },
     newChatCli: { args: ['${instruction} (context file: ${packPath})'], cwd: '${workspacePath}' },
   },
+  'copilot-cli': {
+    // Copilot CLI: `--resume <sessionId>` and `-i <prompt>` (from the CLI docs; the session id is the
+    // session-state folder name). Not runnable on the dev machine — see docs/adapters/copilot-agent.md.
+    label: 'GitHub Copilot CLI',
+    sources: ['copilot-agent'],
+    binary: ['copilot'],
+    cli: { args: ['--resume', '${sourceSessionId}'], cwd: '${workspacePath}' },
+    newChatCli: { args: ['-i', '${instruction} @${packPath}'], cwd: '${workspacePath}' },
+    fileRefPrefix: '@',
+  },
   'copilot-chat': {
     label: 'GitHub Copilot Chat',
     sources: [],

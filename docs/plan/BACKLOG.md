@@ -86,7 +86,10 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ `scripts/probe-copilot-where.mjs`: cartelle con file modificati negli ultimi N giorni (hash/id mascherati) + chiavi chat in `state.vscdb` (solo nomi e dimensioni)
 - ✅ Trovata (PC utente, Linux): le chat Copilot recenti sono sessioni dell'**agent host Copilot CLI** in `~/.copilot/session-state/<id>/*.jsonl` (44 sessioni, 614 MB, fino a oggi) + `~/.copilot/*.db`; VS Code non scrive più in `chatSessions` per queste chat
 - ✅ `scripts/probe-copilot-schema.mjs`: sonda della sola struttura (tipi evento, campi, enum) — testata: nessun testo/percorso stampato
-- ⏳ Nuovo adapter `copilot-cli` (agent host) sulla base dello schema reale — in attesa dell'output della sonda
+- ✅ Schema reale ricevuto (eventi `session.start`, `user.message`, `assistant.message`, `tool.execution_*`, `session.usage_record`, hook, sub-agent; `workspace.yaml`; `session-store.db`)
+- ✅ Nuovo adapter **`copilot-agent`** ("Copilot CLI"): prompt (non `transformedContent`), risposte unite per turno, tool/comandi/modifiche file, modelli, branch/commit/repo, token reali; esclude sub-agent, hook, `model.*`, cartelle `.`; titolo da `workspace.yaml name`. Fixture sintetica + test. Doc `docs/adapters/copilot-agent.md`
+- ✅ Recipe `copilot-cli`: `copilot --resume <id>` / `copilot -i` — ⚠️ da documentazione, non eseguita (Copilot CLI assente su questo Mac)
+- ✅ Impostazioni `chattrail.sources.copilot-agent.enabled/path`; README aggiornato
 - ✅ Causa: il circuit breaker per adapter (5 errori → pausa 10 min) durante la scansione completa (ordinata dalle più recenti) saltava in silenzio tutti i file più vecchi. Ora la scansione completa legge sempre tutti i file; il breaker resta solo per i reindex da watcher
 - ✅ Avviso una tantum con il numero di file illeggibili + "Show details" (log con i percorsi)
 - ✅ Paginazione evidente: gruppo "200 of N", riga "Show more sessions" con "N more not shown"
