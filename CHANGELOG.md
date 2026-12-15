@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — 2026-12-15
 - Docs: every action of the session right-click menu (and the folder menu) is now described on the Marketplace page, grouped by Resume, Open, Mark, Organize, AI, Export and Archive.
 - Docs: animated demo of Compact Session and Share Context.
 
