@@ -93,6 +93,7 @@ export class CopilotAgentAdapter implements SourceAdapter {
     const drafts: Draft[] = [];
     let cur: Draft | undefined; // assistant turn being built (one per user prompt)
     const pending = new Map<string, { name: string; args: any }>();
+    const seen = { user: 0, subUser: 0, emptyUser: 0, assistant: 0, subAssistant: 0, srcs: new Set<string>() };
     const addModel = (m: unknown) => {
       if (typeof m === 'string' && m) models.add(modelDisplayName(m));
     };
@@ -130,16 +131,28 @@ export class CopilotAgentAdapter implements SourceAdapter {
           break;
         }
         case 'user.message': {
+          seen.user++;
+          if (typeof d.source === 'string') seen.srcs.add(d.source.startsWith('agent-') ? 'agent-*' : d.source);
           // sub-agent prompts belong to a task, not to the conversation
-          if (d.parentAgentTaskId || (typeof d.source === 'string' && d.source.startsWith('agent-'))) break;
+          if (d.parentAgentTaskId || (typeof d.source === 'string' && d.source.startsWith('agent-'))) {
+            seen.subUser++;
+            break;
+          }
           const text = typeof d.content === 'string' ? d.content : '';
-          if (!text.trim()) break;
+          if (!text.trim()) {
+            seen.emptyUser++;
+            break;
+          }
           cur = undefined;
           drafts.push({ role: 'user', timestamp: ts, parts: splitCode(text), sourceTurnId: d.messageId ?? e.id });
           break;
         }
         case 'assistant.message': {
-          if (d.parentToolCallId) break; // sub-agent output
+          seen.assistant++;
+          if (d.parentToolCallId) {
+            seen.subAssistant++; // sub-agent output
+            break;
+          }
           const a = assistant(ts);
           if (d.model) {
             addModel(d.model);
@@ -187,7 +200,11 @@ export class CopilotAgentAdapter implements SourceAdapter {
     sid = sid ?? ws.id ?? path.basename(dir);
     created = created ?? toIso(ws.created_at) ?? turns[0]?.timestamp;
     if (prompts.length === 0 || !created) {
-      if (file.size > 4096) warnings.push({ file: file.path, message: `no messages recognized (events: ${events.length})` });
+      if (file.size > 4096)
+        warnings.push({
+          file: file.path,
+          message: `no messages recognized (events: ${events.length}, user.message: ${seen.user} of which sub-agent ${seen.subUser} and empty ${seen.emptyUser}, sources: ${[...seen.srcs].join('/') || '-'}, assistant.message: ${seen.assistant} of which sub-agent ${seen.subAssistant}, start: ${created ?? 'none'})`,
+        });
       return { sessions: [], logEvents: [], warnings };
     }
     const fp = prompts[0]!.parts.find((x) => x.kind === 'text');
