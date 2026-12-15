@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Path | `$CODEX_HOME` or `~/.codex` → `sessions/YYYY/MM/DD/rollout-*.jsonl` |
+| Path | both `$CODEX_HOME` and `~/.codex` (when they exist) → `sessions/YYYY/MM/DD/rollout-*.jsonl` |
 | Records | `session_meta` (id, cwd, git), `turn_context` (model, cwd), `event_msg` (`user_message`, `agent_message`, `agent_reasoning`, `token_count`, `turn_aborted`), `response_item` (`function_call`, `custom_tool_call` [apply_patch], `*_output`) |
 | Mapping | user/agent messages → turns. `shell`/`exec_command` → command (exit code from `metadata.exit_code`). `apply_patch` → fileEdit |
 | Native resume | **[VERIFICARE]** The Codex extension (`openai.chatgpt`) is not installed on the dev machine. The recipe `codex-ext` is a best guess and falls back to CLI automatically |
