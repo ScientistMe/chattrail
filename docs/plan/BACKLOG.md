@@ -71,6 +71,7 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ **v0.1.0 pubblicata sul VS Code Marketplace** (2026-12-12) — https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail
 - ✅ **v0.1.0 pubblicata su Open VSX** (2026-12-12, namespace `danieleciattaglia` creato; primo token invalido, rigenerato) — in attesa di comparire pubblicamente (controlli Open VSX) · GitHub Release v0.1.0 con VSIX
 - ✅ v0.1.1 pubblicata (B1–B4 + scheda Marketplace)
+- ✅ v0.1.2 rilasciata (2026-12-15): adapter Copilot CLI/agent, chat Copilot lunghe, cartelle Claude/Codex, diagnostica, breaker
 - ✅ Workflow release ripetibile (`--skip-duplicate`, workflow_dispatch) · fix icona activity bar (`media/chattrail.svg`)
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
 
