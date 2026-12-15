@@ -2,8 +2,8 @@
 
 **Every AI coding chat you ever had, in one sidebar: search it, organize it, resume it.**
 
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/danieleciattaglia.chattrail?label=VS%20Code%20Marketplace&color=0e639c)](https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/danieleciattaglia.chattrail?color=0e639c)](https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail)
+[![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/danieleciattaglia.chattrail.svg?label=VS%20Code%20Marketplace&colorB=0e639c)](https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail)
+[![Installs](https://vsmarketplacebadges.dev/installs-short/danieleciattaglia.chattrail.svg?colorB=0e639c)](https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail)
 [![Open VSX](https://img.shields.io/open-vsx/v/danieleciattaglia/chattrail?label=Open%20VSX&color=a60ee5)](https://open-vsx.org/extension/danieleciattaglia/chattrail)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/ScientistMe/chattrail/blob/main/LICENSE)
 
