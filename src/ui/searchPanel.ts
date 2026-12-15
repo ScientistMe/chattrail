@@ -149,7 +149,7 @@ export class SearchPanel implements vscode.WebviewViewProvider {
     const nonce = newId() + newId();
     const js = w.asWebviewUri(vscode.Uri.joinPath(this.ctx.extensionUri, 'dist', 'webview', 'search.js'));
     const css = w.asWebviewUri(vscode.Uri.joinPath(this.ctx.extensionUri, 'dist', 'webview', 'search.css'));
-    const csp = `default-src 'none'; style-src ${w.cspSource}; script-src 'nonce-${nonce}'`;
+    const csp = `default-src 'none'; img-src data:; style-src ${w.cspSource}; script-src 'nonce-${nonce}'`; // img-src data: = chevron mask
     const L = {
       placeholder: t('Search titles and messages…'),
       clear: t('Clear'),

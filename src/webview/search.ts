@@ -26,6 +26,9 @@ function select(id: string, label: string, options: [string, string][], value: s
   return s;
 }
 
+/** Wrapper that draws a theme-coloured chevron (the native arrow ignores the theme). */
+const wrap = (s: HTMLSelectElement) => el('span', { class: 'select' }, s);
+
 const app = document.getElementById('app')!;
 const input = el('input', { type: 'text', id: 'q', placeholder: L.placeholder, 'aria-label': L.placeholder, spellcheck: 'false', autocomplete: 'off' });
 const clearBtn = el('button', { class: 'icon', title: L.clear, 'aria-label': L.clear }, '×');
@@ -46,14 +49,14 @@ function render(): void {
   clearBtn.hidden = !s.text;
 
   const sortSel = select('sort', L.sortBy, Object.entries(L.sorts) as [string, string][], s.sort);
-  const dirBtn = el('button', { class: 'dir', id: 'dir', title: dirLabel(s), 'aria-label': dirLabel(s) }, (s.desc ? '↓ ' : '↑ ') + dirLabel(s));
+  const dirBtn = el('button', { class: 'dir', id: 'dir', title: dirLabel(s), 'aria-label': dirLabel(s) }, s.desc ? '↓' : '↑');
   const groupSel = select('group', L.groupBy, Object.entries(L.groups) as [string, string][], s.group);
   sortSel.onchange = () => update({ sort: sortSel.value, desc: sortSel.value === 'title' || sortSel.value === 'workspace' ? false : true });
   dirBtn.onclick = () => update({ desc: !s.desc });
   groupSel.onchange = () => update({ group: groupSel.value });
   controls.replaceChildren(
-    el('label', { class: 'row' }, el('span', {}, L.sortBy), sortSel, dirBtn),
-    el('label', { class: 'row' }, el('span', {}, L.groupBy), groupSel),
+    el('label', { class: 'row' }, el('span', {}, L.sortBy), wrap(sortSel), dirBtn),
+    el('label', { class: 'row' }, el('span', {}, L.groupBy), wrap(groupSel)),
   );
 
   const active = [s.source, s.status, s.period !== 'any' ? s.period : '', s.fav ? 'fav' : ''].filter(Boolean).length;
@@ -72,9 +75,9 @@ function render(): void {
   const open = filters.open;
   filters.replaceChildren(
     el('summary', {}, L.filters + (active ? ` (${active})` : '')),
-    el('label', { class: 'row' }, el('span', {}, L.source), srcSel),
-    el('label', { class: 'row' }, el('span', {}, L.status), stSel),
-    el('label', { class: 'row' }, el('span', {}, L.period), perSel),
+    el('label', { class: 'row' }, el('span', {}, L.source), wrap(srcSel)),
+    el('label', { class: 'row' }, el('span', {}, L.status), wrap(stSel)),
+    el('label', { class: 'row' }, el('span', {}, L.period), wrap(perSel)),
     el('label', { class: 'check' }, fav, L.favOnly),
     el('label', { class: 'check' }, allWs, L.allWs),
     reset,
@@ -112,7 +115,7 @@ clearBtn.onclick = () => {
 };
 filters.addEventListener('toggle', () => (filters.dataset.touched = '1'));
 
-app.append(el('div', { class: 'search' }, input, clearBtn), controls, filters, statusEl);
+app.append(el('div', { class: 'search' }, input, clearBtn), statusEl, controls, filters);
 
 window.addEventListener('message', (ev) => {
   const m = ev.data;

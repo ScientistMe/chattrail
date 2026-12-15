@@ -7,6 +7,7 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ B2 · La ricerca non trova sessioni. Diagnosi sui dati reali (copia del DB): il motore FTS trova tutto; ma (a) il filtro dell'albero cercava solo titolo/descrizione/riassunto, non i messaggi; (b) la ricerca QuickPick partiva limitata al workspace corrente → risolto dal pannello B3: cerca in titoli + messaggi, in tutti i workspace, con match per prefisso mentre scrivi ("market" → "marketplace")
 - ✅ B3 · Pannello di ricerca e filtri **dentro la sidebar** (non la QuickPick in alto): filtro live mentre scrivo, le sessioni senza riscontri spariscono, quelle con riscontri mostrano un sotto-albero con le righe trovate → vista webview "Cerca e filtra" sopra Sessioni: ricerca live, righe evidenziate, clic = apre il lettore su quel messaggio con la parola evidenziata; filtri sorgente/stato/periodo/preferiti/tutti i workspace. La QuickPick resta come "Ricerca rapida"
 - ✅ B4 · Ordinamento nel pannello: ultima modifica (default), creazione, titolo, lunghezza, ultima ripresa, workspace + ↑/↓; i gruppi per data seguono la data e la direzione scelte
+- ✅ Ritocco grafico richiesto (2026-12-15): tendine con bordo arrotondato, freccia nel colore del tema, più spaziatura; direzione d'ordinamento come pulsante compatto ↓/↑; contatore risultati sotto la casella di ricerca
 - ✅ Verificato: 29 unit test, 40 passi di integrazione, controllo visivo su istanza VS Code con dati sintetici
 
 ## Fase 0 — Fondamenta

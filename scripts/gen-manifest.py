@@ -167,7 +167,7 @@ pkg = {
  "extensionKind":["ui","workspace"],
  "contributes":{
   "viewsContainers":{"activitybar":[{"id":"chattrail","title":"%view.container%","icon":"media/chattrail.svg"}]},
-  "views":{"chattrail":[{"type":"webview","id":"chattrail.searchPanel","name":"%view.search%","contextualTitle":"ChatTrail","initialSize":150},{"id":"chattrail.sessions","name":"%view.sessions%","icon":"media/chattrail.svg","contextualTitle":"ChatTrail","initialSize":600}]},
+  "views":{"chattrail":[{"type":"webview","id":"chattrail.searchPanel","name":"%view.search%","contextualTitle":"ChatTrail","initialSize":200},{"id":"chattrail.sessions","name":"%view.sessions%","icon":"media/chattrail.svg","contextualTitle":"ChatTrail","initialSize":600}]},
   "viewsWelcome":[{"view":"chattrail.sessions","contents":"%welcome.empty%"}],
   "commands":commands,
   "menus":{
