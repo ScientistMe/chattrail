@@ -55,6 +55,8 @@ The **Search & Filter** panel sits at the top of the sidebar. Start typing and t
 
 ChatTrail searches titles, notes and **every message**, in **every project**, not only the one you have open. Partial words work too: `retr` finds *retry*.
 
+Every session shows its **title — and how the chat began** (the opening of your first prompt, dimmed), so you recognize it either way. Titles are the ones you see in the tool: Claude Code's generated titles, Copilot Chat's and Copilot CLI's titles from VS Code, or your own.
+
 ![Live search: typing filters the list and shows the matching lines under each session](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/search.gif)
 
 Power users can type operators straight into the box:

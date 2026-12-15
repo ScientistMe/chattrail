@@ -9,6 +9,7 @@ import * as zlib from 'node:zlib';
 import type { AdapterOptions, DiscoveredFile, SourceAdapter } from '../adapters/adapter';
 import { statFile } from '../adapters/adapter';
 import type { AdapterRegistry } from '../adapters/registry';
+import { VsCodeChatTitles } from '../adapters/vscodeChatTitles';
 import { Logger } from '../core/logger';
 import { yieldNow } from '../core/util';
 import type { Repository } from '../storage/repository';
@@ -22,7 +23,12 @@ export interface IndexerConfig {
   enabled(sourceId: string): boolean;
   options(sourceId: string): AdapterOptions;
   archiveEnabled: boolean;
+  /** VS Code <User> folders whose state databases hold chat titles (agent-host / Copilot CLI chats). */
+  chatTitleDirs?: string[];
 }
+
+/** Titles VS Code shows for a chat may change after the chat file did: re-read at most this often. */
+const TITLES_REFRESH_MS = 30_000;
 
 interface ArchiveEntry {
   adapterId: string;
@@ -58,6 +64,9 @@ export class Indexer extends EventEmitter {
   private abort: AbortController | undefined;
   private breakers = new Map<string, Breaker>();
   progress: IndexProgress = { done: 0, total: 0 };
+  private readonly chatTitles = new VsCodeChatTitles(() => this.cfg().chatTitleDirs ?? []);
+  private toolTitles = new Map<string, string>();
+  private titlesReadAt = 0;
   stats = new Map<string, { files: number; sessions: number; errors: number; lastError?: string; failedFiles?: string[]; unrecognized?: number; lastUnrecognized?: string }>();
 
   constructor(
@@ -83,6 +92,7 @@ export class Indexer extends EventEmitter {
     this.running = (async () => {
       const t0 = Date.now();
       const cfg = this.cfg();
+      await this.refreshToolTitles(true);
       const seen = new Set<string>();
       const work: { a: SourceAdapter; f: DiscoveredFile }[] = [];
       for (const a of this.registry.all()) {
@@ -151,6 +161,22 @@ export class Indexer extends EventEmitter {
       return;
     }
     await this.indexFile(a, f);
+    await this.refreshToolTitles();
+  }
+
+  /** Applies the titles VS Code gives to chats (FR-SES: the title the user sees in the tool) to indexed rows. */
+  async refreshToolTitles(force = false): Promise<void> {
+    if (!force && Date.now() - this.titlesReadAt < TITLES_REFRESH_MS) return;
+    this.titlesReadAt = Date.now();
+    try {
+      this.toolTitles = await this.chatTitles.read();
+    } catch (e) {
+      log.debug('chat titles not readable', { error: (e as Error).message });
+      return;
+    }
+    for (const [id, title] of this.toolTitles) {
+      if (this.repo.setTitle(id, title)) this.emit('sessionIndexed', id);
+    }
   }
 
   private async indexFile(a: SourceAdapter, f: DiscoveredFile, fullPass = false): Promise<void> {
@@ -164,6 +190,8 @@ export class Indexer extends EventEmitter {
       const ids = res.sessions.map((s) => s.id);
       for (const old of prev?.sessionIds ?? []) if (!ids.includes(old)) this.repo.deleteSession(old);
       for (const s of res.sessions) {
+        const toolTitle = this.toolTitles.get(s.id);
+        if (toolTitle) s.title = toolTitle;
         this.repo.upsertSession(s);
         st.sessions++;
         this.emit('sessionIndexed', s.id);
@@ -322,6 +350,7 @@ export class Indexer extends EventEmitter {
         const res = await this.parseArchived(a, e.archivePath);
         for (const s of res?.sessions ?? []) {
           s.flags.isArchivedOnly = true;
+          s.title = this.toolTitles.get(s.id) ?? s.title;
           this.repo.upsertSession(s);
         }
       } catch {

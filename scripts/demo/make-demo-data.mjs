@@ -20,7 +20,7 @@ const uuid = (n) => `d${String(n).padStart(7, '0')}-de70-4a5e-8c1a-${crypto.crea
 /** @type {{ws:string, branch:string, ago:number, model:string, turns:[string,string][]}[]} */
 const claude = [
   {
-    ws: '/demo/shop-api', branch: 'feat/rate-limit', ago: 0.4 * H, model: 'claude-opus-4-6',
+    ws: '/demo/shop-api', branch: 'feat/rate-limit', ago: 0.4 * H, model: 'claude-opus-4-6', title: 'API rate limiting with Redis',
     turns: [
       ['Add rate limiting to the public API. Anonymous clients should get 60 requests per minute, API keys 600.',
         "I'll use a **token bucket** per client stored in Redis, so limits hold across all API instances.\n\n```ts\nexport async function takeToken(key: string, capacity: number, refillPerSec: number) {\n  const [tokens] = await redis.eval(TOKEN_BUCKET_LUA, 1, key, capacity, refillPerSec, Date.now());\n  return Number(tokens) >= 0;\n}\n```\n\nRequests over the limit get `429 Too Many Requests` with a `Retry-After` header."],
@@ -41,7 +41,7 @@ const claude = [
     ],
   },
   {
-    ws: '/demo/shop-api', branch: 'feat/oauth-pkce', ago: 2.2 * D, model: 'claude-opus-4-6',
+    ws: '/demo/shop-api', branch: 'feat/oauth-pkce', ago: 2.2 * D, model: 'claude-opus-4-6', title: 'OAuth 2.1 PKCE migration',
     turns: [
       ['Migrate our login to OAuth 2.1 with PKCE. The mobile app is a public client.',
         'Plan:\n\n1. Authorization endpoint requires `code_challenge` (S256 only)\n2. Token endpoint verifies `code_verifier`\n3. Refresh tokens rotate on every use\n4. Remove the implicit flow\n\nI will start from the authorization endpoint.'],
@@ -111,6 +111,7 @@ for (const s of claude) {
     t += 5 * 60_000;
     parent = r;
   });
+  if (s.title) lines.push({ type: 'ai-title', aiTitle: s.title, sessionId: id }); // as Claude Code writes it
   fs.writeFileSync(path.join(dir, `${id}.jsonl`), lines.map((x) => JSON.stringify(x)).join('\n') + '\n');
 }
 

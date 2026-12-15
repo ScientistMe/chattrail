@@ -121,6 +121,14 @@ Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunt
 - ✅ C8 · Scheda Marketplace: GIF `media/demo/compact.gif` (scena demo `compact`, demo senza AI con `chattrail.llm.model: none`), sezione README "🖱️ Right-click a session" con tutte le 25 azioni del menu contestuale + menu cartella, riga nella tabella funzioni
 - ❓ Menu contestuale nativo non registrabile in GIF senza pilotare mouse/tastiera reali: documentato con tabella
 
+
+### Segnalazione utente 2026-12-15 (3) — titoli Copilot e "Titolo — inizio chat"
+- ✅ Le sessioni Copilot CLI mostravano il primo prompt: `workspace.yaml` `name` = primo prompt se la chat non è rinominata. Il titolo visto in VS Code è in `workspaceStorage/*/state.vscdb` → `chat.ChatSessionStore.index` → `entries["agent-host-copilotcli:/<id>"].title` (trovato sul PC dell'utente con `scripts/probe-copilot-titles.mjs`, solo posizioni)
+- ✅ `VsCodeChatTitles` (vscode-free): copia temporanea dei DB, lettura in sola lettura, cache per mtime/size (+ `-wal`), refresh ogni pass completo e max ogni 30 s dopo un reindex; l'indexer applica il titolo al parse e aggiorna le righe già indicizzate (`Repository.setTitle`)
+- ✅ Colonna `first_prompt` (migrazione 2 con backfill dai turni); riga sessione = titolo + "— inizio chat" nella description (attenuata), solo se diverso dal titolo; anche nel tooltip. Il grassetto nelle label degli alberi non esiste: gli highlights sembrano match di ricerca, scartati dopo la prova
+- ✅ Test unitari (state.vscdb sintetico, rinomina, regole titolo/inizio, migrazione) · demo con titoli `ai-title` · GIF ri-registrate
+- ❓ Da verificare sul PC dell'utente (Linux, Copilot CLI) dopo il rilascio
+
 ## Fasi successive (dopo v0.1)
 - ⏳ Fase 6 LLM (vscode.lm, Ollama) · Fase 7 librerie prompt/codice, Agent Activity, storico per file (status bar/CodeLens) · Fase 8 analytics · Fase 9 export HTML/Obsidian/Notion, Combine · Fase 10 MCP/@chattrail/REST · Fase 11 Cursor/Windsurf/Aider/Gemini/… · Fase 12 KB/sync
 - ⏳ Highlight sintassi nel reader · Confronta sessioni · Walkthrough con media dedicati

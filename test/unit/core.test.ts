@@ -624,3 +624,75 @@ describe('indexer leadership across windows', () => {
     expect(new LeaderLock(file, '0.1.3').tryAcquire()).toBe(false);
   });
 });
+
+describe('titles VS Code gives to agent-host chats', () => {
+  const ID = 'aaaaaaaa-1111-2222-3333-444444444444';
+  /** synthetic VS Code <User> folder with one workspace state DB holding chat.ChatSessionStore.index */
+  async function userDir(title: string) {
+    const u = tmp();
+    const ws = path.join(u, 'workspaceStorage', 'abc123');
+    fs.mkdirSync(ws, { recursive: true });
+    const db = await openDatabase(path.join(ws, 'state.vscdb'));
+    db.exec('CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)');
+    const put = (t: string) => db.prepare('INSERT INTO ItemTable (key, value) VALUES (?, ?)').run('chat.ChatSessionStore.index', JSON.stringify({
+      version: 1,
+      entries: {
+        [`agent-host-copilotcli:/${ID}`]: { sessionId: ID, title: t, lastMessageDate: 1765000000000 },
+        'local-chat-1': { title: 'not an agent-host chat' },
+      },
+    }));
+    put(title);
+    db.close();
+    return { u, setTitle: async (t: string) => { const d = await openDatabase(path.join(ws, 'state.vscdb')); d.prepare('INSERT INTO ItemTable (key, value) VALUES (?, ?)').run('chat.ChatSessionStore.index', JSON.stringify({ entries: { [`agent-host-copilotcli:/${ID}`]: { title: t } } })); d.close(); } };
+  }
+
+  it('parses chat.ChatSessionStore.index entries of agent-host chats only', async () => {
+    const { titlesFromIndex } = await import('../../src/adapters/vscodeChatTitles');
+    const m = titlesFromIndex(JSON.stringify({ entries: { [`agent-host-copilotcli:/${ID}`]: { title: 'Cart rounding fix\nsecond line' }, x: { title: 'other' } } }));
+    expect([...m]).toEqual([[`copilot-agent:${ID}`, { title: 'Cart rounding fix second line', at: 0 }]]);
+    expect(titlesFromIndex('not json').size).toBe(0);
+  });
+
+  it('indexes Copilot CLI sessions with the VS Code title, follows renames, keeps the first prompt', async () => {
+    const db = await openDatabase(':memory:');
+    migrate(db);
+    const repo = new Repository(db);
+    const { u, setTitle } = await userDir('Cart total rounding');
+    const idx = new Indexer(repo, new AdapterRegistry(), () => ({
+      enabled: (id) => id === 'copilot-agent',
+      options: () => ({ pathOverride: path.join(FX, 'copilot-agent', 'session-state'), maxLineLengthChars: 1e6 }),
+      archiveEnabled: false,
+      chatTitleDirs: [u],
+    }), path.join(tmp(), 'archive'));
+    await idx.runFull();
+    const row = repo.getRow(`copilot-agent:${ID}`)!;
+    expect(row.title).toBe('Cart total rounding');
+    expect(row.firstPrompt).toBeTruthy();
+    const changed: string[] = [];
+    idx.on('sessionIndexed', (id: string) => changed.push(id));
+    await setTitle('Renamed in VS Code');
+    await idx.refreshToolTitles(true);
+    expect(repo.getRow(`copilot-agent:${ID}`)!.title).toBe('Renamed in VS Code');
+    expect(changed).toEqual([`copilot-agent:${ID}`]);
+    // the source DB is untouched: only a temp copy is opened
+    expect(fs.readdirSync(path.join(u, 'workspaceStorage', 'abc123')).filter((f) => f.startsWith('state.vscdb'))).toEqual(['state.vscdb']);
+  });
+
+  it('shows the prompt opening next to the title only when they differ', async () => {
+    const { promptOpening } = await import('../../src/core/util');
+    expect(promptOpening('DOB Security evidence audit', 'You are acting as a Senior Security Architect')).toBe('You are acting as a Senior Security Architect');
+    expect(promptOpening('Fix the login bug', 'Fix the login bug please, it fails on Safari')).toBeUndefined();
+    expect(promptOpening('Fix the login…', 'Fix the login bug')).toBeUndefined();
+    expect(promptOpening('Anything', undefined)).toBeUndefined();
+  });
+
+  it('migration 2 fills the first prompt of sessions indexed before', async () => {
+    const { MIGRATIONS } = await import('../../src/storage/migrations');
+    const db = await openDatabase(':memory:');
+    MIGRATIONS[0]!.up(db);
+    db.prepare("INSERT INTO sessions (id, source, source_session_id, source_file, title) VALUES ('s1','claude','s1','f','T')").run();
+    db.prepare("INSERT INTO turns (session_id, idx, label, role, text, parts) VALUES ('s1',0,'P1','user',?,'[]')").run('First\nprompt');
+    MIGRATIONS[1]!.up(db);
+    expect(new Repository(db).getRow('s1')!.firstPrompt).toBe('First prompt');
+  });
+});

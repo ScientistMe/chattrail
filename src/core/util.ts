@@ -107,6 +107,17 @@ export function firstLine(s: string, n = 80): string {
   return truncate(s.replace(/\s+/g, ' ').trim(), n);
 }
 
+/** Opening of the first prompt to show after a title ("Title — opening"), or undefined when the title already is that
+ *  opening (tools without real titles use the first prompt as title). */
+export function promptOpening(title: string, firstPrompt: string | undefined, n = 90): string | undefined {
+  if (!firstPrompt) return undefined;
+  const norm = (x: string): string => x.toLowerCase().replace(/…$/, '').replace(/[^\p{L}\p{N}]+/gu, '');
+  const a = norm(title);
+  const b = norm(firstPrompt);
+  if (!b || a.startsWith(b) || b.startsWith(a)) return undefined;
+  return firstLine(firstPrompt, n);
+}
+
 /** Assign stable P#/R# labels (TR-DM-002). Turns must be ordered. */
 export function labelTurns(turns: Omit<Turn, 'index' | 'label'>[]): Turn[] {
   // Adapters merge consecutive assistant records into one turn, so Rn answers Pn.

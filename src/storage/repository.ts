@@ -38,6 +38,7 @@ function rowToSession(r: Row): SessionRow {
     },
     flags: intToFlags(Number(r.flags ?? 0)),
     summary: s(r.summary),
+    firstPrompt: s(r.first_prompt),
     parent: r.parent_session_id ? { sessionId: String(r.parent_session_id), fromTurn: s(r.parent_turn) } : undefined,
   };
 }
@@ -70,15 +71,15 @@ export class Repository {
       db.prepare(
         `INSERT OR REPLACE INTO sessions (id, source, source_session_id, source_file, title, created_at, updated_at,
           workspace_path, workspace_name, git_branch, git_commit, models, prompt_count, response_count,
-          tokens_in, tokens_out, tokens_estimated, file_size, flags, summary, parent_session_id, parent_turn, indexed_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          tokens_in, tokens_out, tokens_estimated, file_size, flags, summary, parent_session_id, parent_turn, indexed_at, first_prompt)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).run(
         sess.id, sess.source, sess.sourceSessionId, sess.sourceFile, sess.title, sess.createdAt, sess.updatedAt,
         sess.workspace?.path ?? null, sess.workspace?.name ?? null, sess.git?.branch ?? null, sess.git?.commit ?? null,
         JSON.stringify(sess.models), sess.stats.promptCount, sess.stats.responseCount,
         sess.stats.tokensIn ?? null, sess.stats.tokensOut ?? null, sess.stats.tokensEstimated ? 1 : 0,
         sess.stats.fileSizeBytes, flagsToInt(sess.flags), sess.summary ?? null,
-        sess.parent?.sessionId ?? null, sess.parent?.fromTurn ?? null, new Date().toISOString(),
+        sess.parent?.sessionId ?? null, sess.parent?.fromTurn ?? null, new Date().toISOString(), firstPromptOf(sess),
       );
       const ins = db.prepare(
         'INSERT INTO turns (session_id, idx, label, role, ts, model, text, parts, source_turn_id) VALUES (?,?,?,?,?,?,?,?,?)',
@@ -88,6 +89,14 @@ export class Repository {
           searchTextOf(t), JSON.stringify(t.parts), t.sourceTurnId ?? null);
       }
     });
+  }
+
+  /** Sets a session's title (e.g. the one VS Code shows); true when it changed. */
+  setTitle(id: string, title: string): boolean {
+    const r = this.db.prepare('SELECT title FROM sessions WHERE id = ?').get(id);
+    if (!r || String(r.title ?? '') === title) return false;
+    this.db.prepare('UPDATE sessions SET title = ? WHERE id = ?').run(title, id);
+    return true;
   }
 
   deleteSession(id: string): void {
@@ -259,6 +268,16 @@ export class Repository {
     }
     return out;
   }
+}
+
+/** The opening of the first prompt, shown next to the title ("Title — how the chat began"). */
+function firstPromptOf(sess: NormalizedSession): string | null {
+  for (const t of sess.turns) {
+    if (t.role !== 'user') continue;
+    const text = t.parts.map((p) => (p.kind === 'text' ? p.text : '')).join(' ').replace(/\s+/g, ' ').trim();
+    if (text) return text.slice(0, 300);
+  }
+  return null;
 }
 
 function searchTextOf(t: Turn): string {

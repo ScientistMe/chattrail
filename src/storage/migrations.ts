@@ -48,6 +48,18 @@ CREATE VIRTUAL TABLE meta_fts USING fts5(session_id UNINDEXED, title, notes, tok
       }
     },
   },
+  {
+    // the opening of the first prompt, shown next to the title
+    version: 2,
+    up(db) {
+      db.exec(`
+ALTER TABLE sessions ADD COLUMN first_prompt TEXT;
+UPDATE sessions SET first_prompt = (
+  SELECT substr(trim(replace(replace(text, char(10), ' '), char(13), ' ')), 1, 300)
+  FROM turns WHERE turns.session_id = sessions.id AND role = 'user' AND trim(text) <> '' ORDER BY idx LIMIT 1);
+`);
+    },
+  },
 ];
 
 export const LATEST_SCHEMA = MIGRATIONS[MIGRATIONS.length - 1]!.version;

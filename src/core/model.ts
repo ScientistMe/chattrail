@@ -64,7 +64,10 @@ export interface NormalizedSession {
 }
 
 /** Lightweight row (no turns) used by tree / lists. */
-export type SessionRow = Omit<NormalizedSession, 'turns'>;
+export type SessionRow = Omit<NormalizedSession, 'turns'> & {
+  /** opening of the first prompt (one line, ≤ 300 chars), shown next to the title */
+  firstPrompt?: string;
+};
 
 export interface AgentLogEvent {
   id: string;

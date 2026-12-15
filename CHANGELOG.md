@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Copilot CLI / agent sessions now show the **title VS Code gives them** (read from VS Code's chat index, on a temporary copy) instead of the first prompt, and you can search by it. A rename in VS Code shows up within seconds.
+- Every session row shows **Title — how the chat began**: the title, then the opening of the first prompt in the dimmed text, so you can recognize a chat either way. The opening is left out when the title already is the first prompt. It also appears in the tooltip.
 - Docs: Marketplace version and installs badges now use vsmarketplacebadges.dev (shields.io retired them).
 
 ## 0.2.1 — 2026-12-15

@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { config } from '../core/config';
 import type { Folder, SessionMetadata, SessionRow } from '../core/model';
 import { sourceLabel } from '../core/model';
-import { samePath, snippetLabel } from '../core/util';
+import { promptOpening, samePath, snippetLabel } from '../core/util';
 import type { MetadataService } from '../services/metadataService';
 import { isEmptyQuery, matchesRow, matchesText, parseQuery } from '../services/query';
 import type { SearchResult, SearchService } from '../services/searchService';
@@ -400,6 +400,9 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     const m = this.meta.get(r.id);
     const status = m.status === 'resolved' ? '✓ ' : m.status === 'revisit' ? '⟲ ' : '';
     const title = m.customTitle ?? r.title;
+    // "Title  how the chat began": the title in full brightness, the opening of the first prompt right after it in the
+    // dimmed description. Tree labels have no bold: label highlights look like search matches.
+    const opening = promptOpening(title, r.firstPrompt);
     const it = new vscode.TreeItem(`${status}${m.favorite ? '★ ' : ''}${title}`);
     const nHits = this.searchState?.hits.get(r.id)?.length ?? 0;
     // VS Code remembers expansion per id: a search-specific id makes sessions with matches open expanded
@@ -407,7 +410,7 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     if (nHits) it.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
     const msgs = r.stats.promptCount + r.stats.responseCount;
     const desc = [r.workspace?.name, shortDateTime(r.updatedAt), t('{0} msg', msgs), bytes(r.stats.fileSizeBytes)].filter(Boolean).join(' · ');
-    it.description = (nHits ? t('{0} matches', nHits) + ' · ' : '') + desc + (r.flags.isArchivedOnly ? ` · ${t('archived')}` : '') + (m.tags.length ? '  ' + m.tags.map((x) => `#${x}`).join(' ') : '');
+    it.description = (opening ? `— ${opening} · ` : '') + (nHits ? t('{0} matches', nHits) + ' · ' : '') + desc + (r.flags.isArchivedOnly ? ` · ${t('archived')}` : '') + (m.tags.length ? '  ' + m.tags.map((x) => `#${x}`).join(' ') : '');
     it.iconPath = new vscode.ThemeIcon(SOURCE_ICONS[r.source] ?? 'comment-discussion', m.color ? new vscode.ThemeColor(COLOR_THEME[m.color] ?? m.color) : undefined);
     it.tooltip = this.tooltip(r, m);
     const opts = this.resume.options(r as never);
@@ -419,7 +422,7 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     if (r.flags.isArchivedOnly) ctx.push('archived');
     it.contextValue = ctx.join(';');
     it.command = { command: 'chattrail.sessionClick', title: t('Open'), arguments: [r.id] };
-    it.accessibilityInformation = { label: `${sourceLabel(r.source)}: ${title}, ${desc}` }; // NFR-UX-003
+    it.accessibilityInformation = { label: `${sourceLabel(r.source)}: ${title}${opening ? ` — ${opening}` : ''}, ${desc}` }; // NFR-UX-003
     return it;
   }
 
@@ -428,6 +431,8 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     md.appendMarkdown(`**${esc(m.customTitle ?? r.title)}**\n\n`);
     if (m.description) md.appendMarkdown(`${esc(m.description)}\n\n`);
     if (r.summary) md.appendMarkdown(`_${esc(r.summary.slice(0, 300))}_\n\n`);
+    const opening = promptOpening(m.customTitle ?? r.title, r.firstPrompt, 300);
+    if (opening) md.appendMarkdown(`> ${esc(opening)}\n\n`);
     const lines: [string, string | undefined][] = [
       [t('Source'), sourceLabel(r.source)],
       [t('Model'), r.models.join(', ') || undefined],

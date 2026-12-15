@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import type { SourceAdapter } from './adapters/adapter';
 import { AdapterRegistry } from './adapters/registry';
 import { config } from './core/config';
+import { userDataRoots } from './core/paths';
 import { Logger } from './core/logger';
 import { debounce } from './core/util';
 import { Indexer } from './indexer/indexer';
@@ -64,6 +65,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     enabled: (id) => config.enabled && config.sourceEnabled(id),
     options: (id) => ({ pathOverride: config.sourcePath(id) || undefined, maxLineLengthChars: config.maxLineLengthChars }),
     archiveEnabled: config.archiveEnabled,
+    chatTitleDirs: chatTitleDirs(ctx),
   }), path.join(dataDir, 'archive'));
   const search = new SearchService(repo, meta, () => store.all());
   const resume = new ResumeService(ctx, repo, meta, indexer);
@@ -233,4 +235,12 @@ export function deactivate(): void {
   }
   lock?.release();
   db?.close();
+}
+
+/** VS Code <User> folders whose state databases hold chat titles: this window's own (also portable mode or
+ *  --user-data-dir) plus the default ones of every VS Code flavor. Tests only look at their isolated profile. */
+function chatTitleDirs(ctx: vscode.ExtensionContext): string[] {
+  const own = path.dirname(path.dirname(ctx.globalStorageUri.fsPath));
+  const all = process.env.CHATTRAIL_TEST ? [own] : [own, ...userDataRoots().map((r) => r.dir)];
+  return [...new Set(all.map((d) => path.resolve(d)))].filter((d) => fs.existsSync(d));
 }
