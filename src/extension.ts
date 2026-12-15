@@ -51,6 +51,8 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
   if (!db.hasFts5) log.warn('FTS5 unavailable: search degraded');
   const repo = new Repository(db);
   const store = new SessionStore(repo);
+  // the "no sessions yet" welcome must not appear when a search/filter merely has no matches
+  store.on('changed', () => void vscode.commands.executeCommand('setContext', 'chattrail.hasSessions', store.all().length > 0));
   const meta = new MetadataService(repo, dataDir, (id) => store.title(id));
   metaRef = meta;
   meta.load();

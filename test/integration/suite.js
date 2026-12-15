@@ -202,6 +202,8 @@ exports.run = async function run() {
     const acmeNode = kids(clientsNode).find((n) => n.type === 'folder');
     assert.deepStrictEqual(new Set(sessionIdsUnder(acmeNode)), new Set([A, B]));
     assert.strictEqual(item(acmeNode).description, '2');
+    assert.strictEqual(item(clientsNode).description, '2', 'parent folder counts sessions in subfolders');
+    assert.strictEqual(item(findRoot('Folders')).description, '2', 'Folders root counts filed sessions');
     await exec('chattrail.createFolder', acmeNode, 'Login');
     const login = meta.getFolders().find((f) => f.name === 'Login');
     assert.strictEqual(login.parentId, acme.id);
@@ -370,6 +372,7 @@ exports.run = async function run() {
     const node = sessionNodes().find((n) => n.row.id === A);
     const it = item(node);
     assert.strictEqual(it.collapsibleState, vscode.TreeItemCollapsibleState.Expanded, 'expanded to show matches');
+    assert.ok(it.id.endsWith(':q:backo'), 'search-specific id so VS Code does not reuse a remembered collapsed state: ' + it.id);
     assert.ok(/match/.test(String(it.description)), 'match count in description: ' + it.description);
     const hits = kids(node);
     assert.ok(hits.length > 0 && hits.every((h) => h.type === 'hit'), 'children are matching lines');
@@ -391,6 +394,9 @@ exports.run = async function run() {
   await step('search with no match empties the list; clearing restores it', () => {
     searchPanel.setText('zzzqqqnotthere');
     assert.strictEqual(allTreeIds().size, 0);
+    assert.ok(/No sessions match/.test(view.message || ''), 'explains the empty list instead of the "no sessions yet" welcome: ' + view.message);
+    const welcome = ext.packageJSON.contributes.viewsWelcome.find((w) => w.view === 'chattrail.sessions');
+    assert.strictEqual(welcome.when, '!chattrail.hasSessions');
     searchPanel.setText('');
     assert.strictEqual(allTreeIds().size, store.all().length);
   });

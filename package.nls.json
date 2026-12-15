@@ -106,5 +106,5 @@
   "walk.s3d": "Reopen a session in its own tool, or continue it in another assistant with a Context Pack.\n[Resume a session](command:chattrail.resume)",
   "walk.s4": "Search everything",
   "walk.s4d": "Full-text search across all tools and projects.\n[Search](command:chattrail.search)",
-  "ext.desc": "Find, organize and resume every AI chat across all your assistants: Claude Code, Codex, Copilot, Continue, Cline. Search, tag, resume anywhere."
+  "ext.desc": "Search, organize and resume every AI coding chat in one sidebar: Claude Code, Codex, Copilot Chat, Continue, Cline. Live full-text search, tags, folders, favorites and one-click resume in any assistant. Local and read-only."
 }

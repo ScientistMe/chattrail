@@ -312,6 +312,7 @@ describe('sidebar search helpers', () => {
     const { snippetLabel } = await import('../../src/core/util');
     expect(snippetLabel('use «exponential»\n  «backoff» here')).toEqual({ text: 'use exponential backoff here', highlights: [[4, 15], [16, 23]] });
     expect(snippetLabel('no markers')).toEqual({ text: 'no markers', highlights: [] });
+    expect(snippetLabel("I'll use a **token bucket** in «Redis» via `eval`")).toEqual({ text: "I'll use a token bucket in Redis via eval", highlights: [[27, 32]] });
   });
   it('panelQuery builds operator syntax from the filter panel', async () => {
     const { panelQuery } = await import('../../src/services/query');

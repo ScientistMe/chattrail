@@ -21,13 +21,35 @@
   ],
   "keywords": [
     "claude",
+    "claude code",
     "codex",
+    "openai",
     "copilot",
+    "copilot chat",
     "chat history",
+    "ai history",
+    "conversation history",
+    "prompt history",
     "sessions",
     "resume",
-    "ai"
+    "context",
+    "continue",
+    "cline",
+    "roo code",
+    "kilo code",
+    "gemini",
+    "aider",
+    "search",
+    "bookmarks",
+    "tags",
+    "agent",
+    "llm",
+    "productivity"
   ],
+  "galleryBanner": {
+    "color": "#1F2430",
+    "theme": "dark"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/ScientistMe/chattrail.git"
@@ -78,7 +100,8 @@
     "viewsWelcome": [
       {
         "view": "chattrail.sessions",
-        "contents": "%welcome.empty%"
+        "contents": "%welcome.empty%",
+        "when": "!chattrail.hasSessions"
       }
     ],
     "commands": [
@@ -696,7 +719,8 @@
       {
         "command": "chattrail.search",
         "key": "ctrl+alt+f",
-        "mac": "cmd+alt+f"
+        "mac": "cmd+alt+f",
+        "when": "!editorFocus"
       }
     ],
     "configuration": {

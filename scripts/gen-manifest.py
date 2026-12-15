@@ -144,14 +144,14 @@ en.update({"view.container":"ChatTrail","view.sessions":"Sessions","view.search"
   "walk.s2":"Tag and organize","walk.s2d":"Add tags, folders, favorites and notes.\n[Manage tags](command:chattrail.manageTags)",
   "walk.s3":"Resume anywhere","walk.s3d":"Reopen a session in its own tool, or continue it in another assistant with a Context Pack.\n[Resume a session](command:chattrail.resume)",
   "walk.s4":"Search everything","walk.s4d":"Full-text search across all tools and projects.\n[Search](command:chattrail.search)",
-  "ext.desc":"Find, organize and resume every AI chat across all your assistants: Claude Code, Codex, Copilot, Continue, Cline. Search, tag, resume anywhere."})
+  "ext.desc":"Search, organize and resume every AI coding chat in one sidebar: Claude Code, Codex, Copilot Chat, Continue, Cline. Live full-text search, tags, folders, favorites and one-click resume in any assistant. Local and read-only."})
 it.update({"view.container":"ChatTrail","view.sessions":"Sessioni","view.search":"Cerca e filtra","welcome.empty":"Nessuna sessione AI trovata.\n[Rileva sorgenti](command:chattrail.detectSources)\n[Apri impostazioni](command:workbench.action.openSettings?%5B%22chattrail.sources%22%5D)",
   "walk.title":"Inizia con ChatTrail","walk.desc":"Trova, organizza e riprendi ogni chat AI.",
   "walk.s1":"Le tue sessioni","walk.s1d":"ChatTrail indicizza automaticamente le sessioni di Claude Code, Codex, Copilot Chat, Continue e Cline.\n[Mostra sessioni](command:chattrail.sessions.focus)",
   "walk.s2":"Tagga e organizza","walk.s2d":"Aggiungi tag, cartelle, preferiti e note.\n[Gestisci tag](command:chattrail.manageTags)",
   "walk.s3":"Riprendi ovunque","walk.s3d":"Riapri una sessione nel suo tool o continuala in un altro assistente con un Context Pack.\n[Riprendi una sessione](command:chattrail.resume)",
   "walk.s4":"Cerca tutto","walk.s4d":"Ricerca full-text su tutti i tool e progetti.\n[Cerca](command:chattrail.search)",
-  "ext.desc":"Trova, organizza e riprendi ogni chat AI di tutti i tuoi assistenti: Claude Code, Codex, Copilot, Continue, Cline. Cerca, tagga, riprendi ovunque."})
+  "ext.desc":"Cerca, organizza e riprendi ogni chat AI di programmazione da un'unica sidebar: Claude Code, Codex, Copilot Chat, Continue, Cline. Ricerca full-text live, tag, cartelle, preferiti e ripresa con un clic in qualsiasi assistente. Locale e in sola lettura."})
 
 pkg_path = root/"package.json"
 base = json.loads(pkg_path.read_text()) if pkg_path.exists() else {}
@@ -159,7 +159,9 @@ pkg = {
  "name":"chattrail","displayName":"ChatTrail","description":"%ext.desc%",
  "version": base.get("version","0.1.0"),"publisher": base.get("publisher","chattrail"),"license":"MIT", "author": base.get("author", "Reeo"), "homepage":"https://github.com/ScientistMe/chattrail#readme", "bugs":{"url":"https://github.com/ScientistMe/chattrail/issues"},
  "icon":"media/icon.png","engines":{"vscode":"^1.101.0"},
- "categories":["AI","Chat","Other"],"keywords":["claude","codex","copilot","chat history","sessions","resume","ai"],
+ "categories":["AI","Chat","Other"],
+ "keywords":["claude","claude code","codex","openai","copilot","copilot chat","chat history","ai history","conversation history","prompt history","sessions","resume","context","continue","cline","roo code","kilo code","gemini","aider","search","bookmarks","tags","agent","llm","productivity"],
+ "galleryBanner":{"color":"#1F2430","theme":"dark"},
  "repository": base.get("repository",{"type":"git","url":"https://github.com/OWNER/chattrail"}),
  "main":"./dist/extension.js","l10n":"./l10n",
  "activationEvents":["onStartupFinished"],
@@ -168,7 +170,7 @@ pkg = {
  "contributes":{
   "viewsContainers":{"activitybar":[{"id":"chattrail","title":"%view.container%","icon":"media/chattrail.svg"}]},
   "views":{"chattrail":[{"type":"webview","id":"chattrail.searchPanel","name":"%view.search%","contextualTitle":"ChatTrail","initialSize":200},{"id":"chattrail.sessions","name":"%view.sessions%","icon":"media/chattrail.svg","contextualTitle":"ChatTrail","initialSize":600}]},
-  "viewsWelcome":[{"view":"chattrail.sessions","contents":"%welcome.empty%"}],
+  "viewsWelcome":[{"view":"chattrail.sessions","contents":"%welcome.empty%","when":"!chattrail.hasSessions"}],
   "commands":commands,
   "menus":{
     "view/title":[{"command":c,"group":g,"when":w} for c,g,w in title],
@@ -177,7 +179,7 @@ pkg = {
   },
   "keybindings":[{"command":"chattrail.resume","key":"ctrl+alt+r","mac":"cmd+alt+r","when":"focusedView == chattrail.sessions"},
                  {"command":"chattrail.rename","key":"f2","when":"focusedView == chattrail.sessions"},
-                 {"command":"chattrail.search","key":"ctrl+alt+f","mac":"cmd+alt+f"}],
+                 {"command":"chattrail.search","key":"ctrl+alt+f","mac":"cmd+alt+f","when":"!editorFocus"}],
   "configuration":{"title":"ChatTrail","properties":props},
   "walkthroughs":[{"id":"chattrail.start","title":"%walk.title%","description":"%walk.desc%","steps":[
      {"id":f"s{n}","title":f"%walk.s{n}%","description":f"%walk.s{n}d%","media":{"markdown":"media/walkthrough.md"}} for n in range(1,5)]}],

@@ -6,6 +6,12 @@
 - Filters: source, status, period, favorites only, all workspaces.
 - Fixed: the activity bar icon was blank.
 - The command-bar search is still available as "Quick Search".
+- Fixed: a folder's count now includes its subfolders, and non-empty folders open expanded.
+- Fixed: a search or filter with no results no longer shows the "No AI sessions found yet" welcome; it says that nothing matches.
+- Fixed: sessions with search matches open expanded every time (VS Code was reusing a remembered collapsed state).
+- Matching lines no longer show raw Markdown markers.
+- `Ctrl/Cmd+Alt+F` focuses ChatTrail search only outside the editor, so VS Code's Find & Replace keeps working.
+- New Marketplace page with animated demos of every feature.
 
 ## 0.1.0 — 2026-12-12 (preview)
 - Sources: Claude Code, Codex, Copilot Chat (json + jsonl), Continue, Cline / Roo / Kilo (unverified).

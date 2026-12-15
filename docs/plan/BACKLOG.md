@@ -2,6 +2,14 @@
 
 Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · ❓ serve input utente
 
+## ✅ Crescita prodotto — scheda Marketplace (2026-12-15)
+- ✅ M1 · Dati demo sintetici ricchi (`scripts/demo/make-demo-data.mjs`: 7 Claude + 2 Codex + fixture Copilot/Continue/Cline, 4 progetti, date da oggi a 40 giorni fa) — mai chat reali
+- ✅ M2 · `scripts/demo/record.mjs`: istanza VS Code isolata, scene scriptate (`scenes.js`), cattura della sola finestra di prova, GIF via mp4 intermedio (le catture hanno alpha) → `media/demo/{search,organize,sort,reader,resume}.gif` + `still.png` (esclusi dalla VSIX, serviti da GitHub)
+- ✅ Bug trovati registrando e corretti (con test): conteggio cartelle senza sottocartelle; benvenuto "nessuna sessione" mostrato quando una ricerca non trova nulla; sessioni con risultati non espanse (VS Code riusava lo stato per id); markdown grezzo nelle righe trovate; `Cmd+Alt+F` rubava Trova e sostituisci
+- ✅ M3 · README Marketplace riscritto: hero, tabella feature, tool supportati, sezioni con GIF, sintassi query, scorciatoie, impostazioni, FAQ, privacy, roadmap, badge shields.io
+- ✅ M4 · Metadati: descrizione en/it riscritta, 25 keyword, banner scuro
+- 🔄 M5 · Pubblicazione v0.1.1 (Marketplace + Open VSX)
+
 ## ✅ Feedback utente 2026-12-15 (v0.1.1)
 - ✅ B1 · Icona activity bar invisibile → era disegnata solo a tratti (stroke) e VS Code la usa come maschera: rifatta a forme piene (fumetto + scia di punti). Prima il file mancava proprio (`vault.svg`)
 - ✅ B2 · La ricerca non trova sessioni. Diagnosi sui dati reali (copia del DB): il motore FTS trova tutto; ma (a) il filtro dell'albero cercava solo titolo/descrizione/riassunto, non i messaggi; (b) la ricerca QuickPick partiva limitata al workspace corrente → risolto dal pannello B3: cerca in titoli + messaggi, in tutti i workspace, con match per prefisso mentre scrivi ("market" → "marketplace")

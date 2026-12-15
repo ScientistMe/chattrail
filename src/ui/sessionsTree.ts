@@ -278,6 +278,12 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     }
   }
 
+  /** Sessions in a folder or any of its subfolders (for counts). */
+  folderTreeSessions(folderId: string): SessionRow[] {
+    const ids = new Set(this.meta.descendants(folderId));
+    return this.filtered(this.query, true).filter((r) => this.meta.get(r.id).folderIds.some((f) => ids.has(f)));
+  }
+
   /** Sessions directly in a folder; ignores workspace scope (curated), honors the active filter. */
   folderSessions(folderId: string): SessionRow[] {
     return this.filtered(this.query, true).filter((r) => this.meta.get(r.id).folderIds.includes(folderId));
@@ -288,7 +294,10 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     if (!this.view) return;
     const total = this.store.all().filter((r) => !this.meta.get(r.id).hidden).length;
     const hiddenByScope = config.scope === 'workspace' && vscode.workspace.workspaceFolders?.length && this.visibleCount < total && !this.query && !this.containsIds;
-    this.scopeMessage = hiddenByScope ? t('Showing {0} of {1} sessions (this workspace). Use the globe button to show all.', this.visibleCount, total) : undefined;
+    const filteredOut = total > 0 && this.visibleCount === 0 && (!!this.query || !!this.containsIds || !!this.searchState);
+    this.scopeMessage = filteredOut
+      ? t('No sessions match the current search or filters.')
+      : hiddenByScope ? t('Showing {0} of {1} sessions (this workspace). Use the globe button to show all.', this.visibleCount, total) : undefined;
     if (!this.indexingMessage) this.view.message = this.scopeMessage;
   }
   scopeMessage: string | undefined;
@@ -324,14 +333,16 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
         const it = new vscode.TreeItem(t('Folders'), vscode.TreeItemCollapsibleState.Expanded);
         it.id = 'foldersRoot';
         it.iconPath = new vscode.ThemeIcon('folder-library');
-        it.description = String(this.meta.getFolders().filter((f) => !f.smart).length);
+        const filed = this.filtered(this.query, true).filter((r) => this.meta.get(r.id).folderIds.length).length;
+        it.description = filed ? String(filed) : undefined; // sessions filed in any folder
         it.contextValue = 'foldersRoot';
         return it;
       }
       case 'folder': {
         const f = n.folder;
-        const count = f.smart ? this.filtered(f.smart.query, true).length : this.folderSessions(f.id).length;
-        const it = new vscode.TreeItem(f.name, vscode.TreeItemCollapsibleState.Collapsed);
+        // count includes subfolders: "Clients" shows the sessions filed under Clients/ACME too
+        const count = f.smart ? this.filtered(f.smart.query, true).length : this.folderTreeSessions(f.id).length;
+        const it = new vscode.TreeItem(f.name, count ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
         it.id = `folder:${f.id}`;
         it.description = String(count);
         it.tooltip = f.smart ? `${t('Smart folder')}: ${f.smart.query}` : this.meta.folderPath(f.id);
@@ -375,8 +386,9 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     const status = m.status === 'resolved' ? '✓ ' : m.status === 'revisit' ? '⟲ ' : '';
     const title = m.customTitle ?? r.title;
     const it = new vscode.TreeItem(`${status}${m.favorite ? '★ ' : ''}${title}`);
-    it.id = `s:${parentKey}:${r.id}`;
     const nHits = this.searchState?.hits.get(r.id)?.length ?? 0;
+    // VS Code remembers expansion per id: a search-specific id makes sessions with matches open expanded
+    it.id = nHits ? `s:${parentKey}:${r.id}:q:${this.searchState!.text}` : `s:${parentKey}:${r.id}`;
     if (nHits) it.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
     const msgs = r.stats.promptCount + r.stats.responseCount;
     const desc = [r.workspace?.name, shortDateTime(r.updatedAt), t('{0} msg', msgs), bytes(r.stats.fileSizeBytes)].filter(Boolean).join(' · ');

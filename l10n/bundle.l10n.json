@@ -235,6 +235,7 @@
   "(untagged)": "(untagged)",
   "Pinned": "Pinned",
   "Favorites": "Favorites",
+  "No sessions match the current search or filters.": "No sessions match the current search or filters.",
   "Showing {0} of {1} sessions (this workspace). Use the globe button to show all.": "Showing {0} of {1} sessions (this workspace). Use the globe button to show all.",
   "Folders": "Folders",
   "Smart folder": "Smart folder",

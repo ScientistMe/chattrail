@@ -104,7 +104,7 @@ export class SearchPanel implements vscode.WebviewViewProvider {
 
   reset(): void {
     this.apply({ ...this.state, text: '', source: '', status: '', period: 'any', fav: false }, false);
-    this.postInit();
+    this.postInit(true);
   }
 
   get current(): PanelState {
@@ -125,10 +125,10 @@ export class SearchPanel implements vscode.WebviewViewProvider {
     if (initial || prev.text !== next.text || q !== panelQuery(prev)) this.tree.setSearch(next.text);
   }
 
-  private postInit(): void {
+  private postInit(collapseFilters = false): void {
     if (!this.view) return;
     const sources = [...new Set(this.sources())].sort().map((id) => ({ id, label: sourceLabel(id) }));
-    void this.view.webview.postMessage({ type: 'init', state: this.state, sources });
+    void this.view.webview.postMessage({ type: 'init', state: this.state, sources, collapseFilters });
     this.postStatus();
   }
 

@@ -130,7 +130,8 @@ export function debounce<T extends unknown[]>(fn: (...a: T) => void, ms: number)
 
 /** Turn an FTS snippet with «…» markers into a single-line label + highlight ranges. */
 export function snippetLabel(snippet: string): { text: string; highlights: [number, number][] } {
-  const flat = snippet.replace(/\s+/g, ' ').trim();
+  // one line, without Markdown emphasis/code markers (`**bold**`, `__x__`, backticks) that read as noise in a tree row
+  const flat = snippet.replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
   const highlights: [number, number][] = [];
   let text = '';
   let open = -1;

@@ -125,6 +125,10 @@ window.addEventListener('message', (ev) => {
   if (m.type === 'init') {
     state = m.state;
     sources = m.sources ?? sources;
+    if (m.collapseFilters) {
+      filters.open = false;
+      delete filters.dataset.touched;
+    }
     render();
   } else if (m.type === 'status') {
     statusEl.textContent = m.text;

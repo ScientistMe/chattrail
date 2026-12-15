@@ -106,5 +106,5 @@
   "walk.s3d": "Riapri una sessione nel suo tool o continuala in un altro assistente con un Context Pack.\n[Riprendi una sessione](command:chattrail.resume)",
   "walk.s4": "Cerca tutto",
   "walk.s4d": "Ricerca full-text su tutti i tool e progetti.\n[Cerca](command:chattrail.search)",
-  "ext.desc": "Trova, organizza e riprendi ogni chat AI di tutti i tuoi assistenti: Claude Code, Codex, Copilot, Continue, Cline. Cerca, tagga, riprendi ovunque."
+  "ext.desc": "Cerca, organizza e riprendi ogni chat AI di programmazione da un'unica sidebar: Claude Code, Codex, Copilot Chat, Continue, Cline. Ricerca full-text live, tag, cartelle, preferiti e ripresa con un clic in qualsiasi assistente. Locale e in sola lettura."
 }

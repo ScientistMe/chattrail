@@ -55,7 +55,7 @@ pre.out { opacity: 0.85; }
 .more { display: flex; gap: 8px; justify-content: center; margin: 16px; }
 .selection-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 6px; flex-wrap: wrap; background: var(--vscode-editor-background); padding: 4px 0; }
 .selection-bar:empty { display: none; }
-.findbar { position: fixed; top: 8px; right: 16px; display: flex; gap: 4px; align-items: center; background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-editorWidget-border); padding: 4px 8px; z-index: 5; font-size: 12px; }
+.findbar { box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36)); border-radius: 4px; position: fixed; top: 8px; right: 16px; display: flex; gap: 4px; align-items: center; background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-editorWidget-border); padding: 4px 8px; z-index: 5; font-size: 12px; }
 .findbar[hidden] { display: none; }
 .findbar input[type=search] { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); }
 mark.hit { background: var(--vscode-editor-findMatchHighlightBackground); color: inherit; }

@@ -1,7 +1,9 @@
 **
 !dist/**
 !l10n/**
-!media/**
+!media/*.png
+!media/*.svg
+!media/*.md
 !package.json
 !package.nls.json
 !package.nls.it.json
