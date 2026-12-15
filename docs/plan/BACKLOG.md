@@ -82,7 +82,9 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Causa trovata: l'oplog `.jsonl` di Copilot viene compattato da VS Code in una sola riga `kind:0` con tutta la sessione; oltre 1M caratteri `readJsonl` la sostituiva con un placeholder → 0 richieste → sessione scartata in silenzio (solo log debug). Fix: nessun limite di riga per Copilot, adapter v2 (rilettura dei file già visti). Test che fallisce col codice precedente
 - ✅ File "consistenti" (>4 KB) da cui non si ricava nessuna sessione: log `no session recognized` (con chiavi di primo livello, mai contenuto) + conteggio in "Detect Sources"
 - ✅ `scripts/probe-copilot.mjs`: sonda in sola lettura (data, dimensione, riga più lunga) da far girare sul PC dell'utente
-- ❓ Conferma sul PC dell'utente (sonda o v0.1.2)
+- ✅ Sonda sul PC utente: 195 file Copilot, 3 di ottobre con riga > 1M (persi, ora recuperati) — ma il file più recente è del 20/11: **le chat recenti non sono più in `chatSessions`**
+- ✅ `scripts/probe-copilot-where.mjs`: cartelle con file modificati negli ultimi N giorni (hash/id mascherati) + chiavi chat in `state.vscdb` (solo nomi e dimensioni)
+- ❓ Nuova posizione delle chat Copilot: in attesa dell output della sonda
 - ✅ Causa: il circuit breaker per adapter (5 errori → pausa 10 min) durante la scansione completa (ordinata dalle più recenti) saltava in silenzio tutti i file più vecchi. Ora la scansione completa legge sempre tutti i file; il breaker resta solo per i reindex da watcher
 - ✅ Avviso una tantum con il numero di file illeggibili + "Show details" (log con i percorsi)
 - ✅ Paginazione evidente: gruppo "200 of N", riga "Show more sessions" con "N more not shown"
