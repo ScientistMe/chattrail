@@ -8,7 +8,9 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Bug trovati registrando e corretti (con test): conteggio cartelle senza sottocartelle; benvenuto "nessuna sessione" mostrato quando una ricerca non trova nulla; sessioni con risultati non espanse (VS Code riusava lo stato per id); markdown grezzo nelle righe trovate; `Cmd+Alt+F` rubava Trova e sostituisci
 - ✅ M3 · README Marketplace riscritto: hero, tabella feature, tool supportati, sezioni con GIF, sintassi query, scorciatoie, impostazioni, FAQ, privacy, roadmap, badge shields.io
 - ✅ M4 · Metadati: descrizione en/it riscritta, 25 keyword, banner scuro
-- 🔄 M5 · Pubblicazione v0.1.1 (Marketplace + Open VSX)
+- ✅ M5 · **v0.1.1 pubblicata** (2026-12-15) sul VS Code Marketplace (primo tentativo: timeout del Marketplace, rilanciato) e caricata su Open VSX + GitHub Release
+- ✅ Immagini README con URL assoluti `raw.githubusercontent.com` (i link `github.com/.../raw/HEAD` generati da vsce rispondono 404) · `.vscodeignore`: in vsce le inclusioni `!` vincono sempre → media elencati puntualmente, GIF fuori dalla VSIX (577 KB)
+- ❓ Open VSX: entrambe le versioni accettate ("Published") ma il namespace non ha estensioni pubbliche → l'utente deve controllare lo stato (revisione/scansione) da open-vsx.org/user-settings/extensions
 
 ## ✅ Feedback utente 2026-12-15 (v0.1.1)
 - ✅ B1 · Icona activity bar invisibile → era disegnata solo a tratti (stroke) e VS Code la usa come maschera: rifatta a forme piene (fumetto + scia di punti). Prima il file mancava proprio (`vault.svg`)
@@ -68,7 +70,7 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Fix emerso dalla CI Windows: i percorsi workspace mantengono il proprio formato (POSIX/win32) su ogni OS
 - ✅ **v0.1.0 pubblicata sul VS Code Marketplace** (2026-12-12) — https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail
 - ✅ **v0.1.0 pubblicata su Open VSX** (2026-12-12, namespace `danieleciattaglia` creato; primo token invalido, rigenerato) — in attesa di comparire pubblicamente (controlli Open VSX) · GitHub Release v0.1.0 con VSIX
-- ⏳ v0.1.1 pronta (B1–B4): pubblicazione in attesa di conferma utente
+- ✅ v0.1.1 pubblicata (B1–B4 + scheda Marketplace)
 - ✅ Workflow release ripetibile (`--skip-duplicate`, workflow_dispatch) · fix icona activity bar (`media/chattrail.svg`)
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
 
