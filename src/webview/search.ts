@@ -75,12 +75,15 @@ function render(): void {
   const open = filters.open;
   filters.replaceChildren(
     el('summary', {}, L.filters + (active ? ` (${active})` : '')),
-    el('label', { class: 'row' }, el('span', {}, L.source), wrap(srcSel)),
-    el('label', { class: 'row' }, el('span', {}, L.status), wrap(stSel)),
-    el('label', { class: 'row' }, el('span', {}, L.period), wrap(perSel)),
-    el('label', { class: 'check' }, fav, L.favOnly),
-    el('label', { class: 'check' }, allWs, L.allWs),
-    reset,
+    // own flex container: Chromium ignores `gap` on <details> itself
+    el('div', { class: 'filters-body' },
+      el('label', { class: 'row' }, el('span', {}, L.source), wrap(srcSel)),
+      el('label', { class: 'row' }, el('span', {}, L.status), wrap(stSel)),
+      el('label', { class: 'row' }, el('span', {}, L.period), wrap(perSel)),
+      el('label', { class: 'check' }, fav, L.favOnly),
+      el('label', { class: 'check' }, allWs, L.allWs),
+      reset,
+    ),
   );
   filters.open = open || (active > 0 && !filters.dataset.touched);
 }
