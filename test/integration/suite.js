@@ -310,6 +310,16 @@ exports.run = async function run() {
     await exec('chattrail.toggleFavorite', A, undefined, false);
   });
 
+  await step('detect sources reports folders, counts and view visibility', async () => {
+    await exec('chattrail.detectSources');
+    const doc = await waitFor(() => vscode.window.activeTextEditor && /detected sources/.test(vscode.window.activeTextEditor.document.getText()) && vscode.window.activeTextEditor.document, 'diagnostics doc');
+    const text = doc.getText();
+    assert.ok(/Sessions in the index: \d+/.test(text), text);
+    assert.ok(/✓ `[^`]+projects` — \d+ files, newest modified \d{4}-\d\d-\d\d/.test(text), text);
+    assert.ok(/Indexed sessions: [1-9]\d*, most recent activity \d{4}/.test(text), text);
+    await exec('workbench.action.closeActiveEditor');
+  });
+
   // ---- export / import ----
   await step('export markdown opens a document', async () => {
     await exec('chattrail.exportMarkdown', A);

@@ -1,7 +1,7 @@
 // OpenAI Codex adapter — rollout JSONL verified 2026-12-11 (cli 0.91 → 0.131). See docs/adapters/codex.md.
 import * as path from 'node:path';
 import type { NormalizedSession, Turn, TurnPart } from '../core/model';
-import { codexHome } from '../core/paths';
+import { codexHomes } from '../core/paths';
 import { estimateTokens, firstLine, labelTurns, modelDisplayName, normalizeWorkspace, splitCode, toIso } from '../core/util';
 import {
   type AdapterOptions, type DiscoveredFile, existingDirs, type ParseResult, type ParseWarning, readJsonl,
@@ -16,8 +16,11 @@ export class CodexAdapter implements SourceAdapter {
   readonly displayName = 'Codex';
   readonly version = '1';
 
+  candidates(o: AdapterOptions): string[] {
+    return (o.pathOverride ? [o.pathOverride] : codexHomes()).map((d) => path.join(d, 'sessions'));
+  }
   roots(o: AdapterOptions): string[] {
-    return existingDirs([path.join(o.pathOverride || codexHome(), 'sessions')]);
+    return existingDirs(this.candidates(o));
   }
   watchSpecs(o: AdapterOptions): WatchSpec[] {
     return this.roots(o).map((base) => ({ base, pattern: '**/rollout-*.jsonl' }));

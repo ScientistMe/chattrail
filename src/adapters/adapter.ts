@@ -40,6 +40,8 @@ export interface SourceAdapter {
   readonly version: string;
   /** root directories that exist on this machine */
   roots(opts: AdapterOptions): string[];
+  /** every folder that is looked at, existing or not (diagnostics) — defaults to roots() */
+  candidates?(opts: AdapterOptions): string[];
   discover(opts: AdapterOptions, signal?: AbortSignal): AsyncIterable<DiscoveredFile>;
   parse(file: DiscoveredFile, opts: AdapterOptions, signal?: AbortSignal): Promise<ParseResult>;
   watchSpecs(opts: AdapterOptions): WatchSpec[];
@@ -55,10 +57,16 @@ export function statFile(p: string, sourceKey = p): DiscoveredFile | undefined {
   }
 }
 
+/** Existing directories, once each (a symlinked alias such as ~/.config/claude → ~/.claude is not scanned twice). */
 export function existingDirs(dirs: string[]): string[] {
+  const seen = new Set<string>();
   return dirs.filter((d) => {
     try {
-      return fs.statSync(d).isDirectory();
+      if (!fs.statSync(d).isDirectory()) return false;
+      const real = fs.realpathSync(d);
+      if (seen.has(real)) return false;
+      seen.add(real);
+      return true;
     } catch {
       return false;
     }

@@ -368,3 +368,30 @@ describe('indexer resilience', () => {
     expect(failures[0]![0]!.files).toHaveLength(8);
   });
 });
+
+describe('source folders', () => {
+  it('Claude Code sessions are found in ~/.claude and in the XDG folder ~/.config/claude, once each', async () => {
+    const { ClaudeAdapter } = await import('../../src/adapters/claude');
+    const h = tmp();
+    const src = path.join(FX, 'claude', 'projects', '-work-api', '11111111-aaaa-bbbb-cccc-000000000001.jsonl');
+    fs.mkdirSync(path.join(h, '.claude', 'projects', 'old'), { recursive: true });
+    fs.copyFileSync(src, path.join(h, '.claude', 'projects', 'old', 'a.jsonl'));
+    fs.mkdirSync(path.join(h, '.config', 'claude', 'projects', 'new'), { recursive: true });
+    fs.copyFileSync(src, path.join(h, '.config', 'claude', 'projects', 'new', 'b.jsonl'));
+    const env = { CHATTRAIL_HOME: process.env.CHATTRAIL_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+    process.env.CHATTRAIL_HOME = h;
+    delete process.env.XDG_CONFIG_HOME;
+    delete process.env.CLAUDE_CONFIG_DIR;
+    try {
+      const a = new ClaudeAdapter();
+      const list = async () => { const out: string[] = []; for await (const f of a.discover({ maxLineLengthChars: 1e6 })) out.push(path.basename(f.path)); return out.sort(); };
+      expect(await list()).toEqual(['a.jsonl', 'b.jsonl']);
+      // a symlinked alias is scanned once
+      fs.rmSync(path.join(h, '.config', 'claude'), { recursive: true });
+      fs.symlinkSync(path.join(h, '.claude'), path.join(h, '.config', 'claude'), process.platform === 'win32' ? 'junction' : 'dir');
+      expect(await list()).toEqual(['a.jsonl']);
+    } finally {
+      for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+});

@@ -162,6 +162,18 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     return rows;
   }
 
+  /** What the view currently hides, for diagnostics ("where are my chats?"). */
+  visibility(): { total: number; visible: number; outsideWorkspace: number; filter?: string; search?: string } {
+    const visible = this.filtered().length;
+    return {
+      total: this.store.all().length,
+      visible,
+      outsideWorkspace: this.searchState ? 0 : this.filtered(this.query, true).length - visible,
+      filter: this.query || undefined,
+      search: this.searchState?.text,
+    };
+  }
+
   private sorted(rows: SessionRow[]): SessionRow[] {
     const md = (id: string) => this.meta.get(id);
     const val = (r: SessionRow, k: SortKey): string | number => {

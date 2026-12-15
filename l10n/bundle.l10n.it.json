@@ -254,5 +254,21 @@
   "ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.": "ChatTrail non è riuscito a leggere {0} file di sessione ({1}). Le altre sessioni sono indicizzate normalmente.",
   "Show more sessions": "Mostra altre sessioni",
   "{0} more not shown": "altre {0} non mostrate",
-  "{0} older sessions in this group are not shown yet. Click to load more (rows per page: chattrail.sessions.pageSize).": "{0} sessioni più vecchie di questo gruppo non sono ancora mostrate. Clicca per caricarne altre (righe per pagina: chattrail.sessions.pageSize)."
+  "{0} older sessions in this group are not shown yet. Click to load more (rows per page: chattrail.sessions.pageSize).": "{0} sessioni più vecchie di questo gruppo non sono ancora mostrate. Clicca per caricarne altre (righe per pagina: chattrail.sessions.pageSize).",
+  "ChatTrail — detected sources": "ChatTrail — sorgenti rilevate",
+  "Sessions view": "Vista sessioni",
+  "Sessions in the index: {0}": "Sessioni nell'indice: {0}",
+  "Shown in the view: {0}": "Mostrate nella vista: {0}",
+  "Hidden because they belong to other workspaces: {0} (use \"Toggle Scope\")": "Nascoste perché appartengono ad altri workspace: {0} (usa \"Cambia ambito (workspace / tutte)\")",
+  "Active search: {0}": "Ricerca attiva: {0}",
+  "Active filter: {0}": "Filtro attivo: {0}",
+  "Indexing: {0}/{1} files": "Indicizzazione: {0}/{1} file",
+  "Scanning sources…": "Analisi delle sorgenti…",
+  "disabled": "disattivata",
+  "{0} files, newest modified {1}": "{0} file, il più recente modificato il {1}",
+  "same folder as above (link)": "stessa cartella di sopra (collegamento)",
+  "not found": "non trovata",
+  "Indexed sessions: {0}, most recent activity {1}": "Sessioni indicizzate: {0}, attività più recente {1}",
+  "Unreadable files in the last pass: {0} ({1})": "File illeggibili nell'ultima scansione: {0} ({1})",
+  "If a folder you use is missing, set it in the setting \"chattrail.sources.<tool>.path\".": "Se manca una cartella che usi, impostala in \"chattrail.sources.<tool>.path\"."
 }

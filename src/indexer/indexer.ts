@@ -124,6 +124,10 @@ export class Indexer extends EventEmitter {
     return this.running;
   }
 
+  registryAdapters(): SourceAdapter[] {
+    return this.registry.all();
+  }
+
   cancel(): void {
     this.abort?.abort();
   }

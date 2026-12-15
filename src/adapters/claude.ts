@@ -1,7 +1,7 @@
 // Claude Code adapter — format verified 2026-12-11 on CLI/extension 2.1.345 (see docs/adapters/claude.md).
 import * as path from 'node:path';
 import type { NormalizedSession, Turn, TurnPart } from '../core/model';
-import { claudeConfigDir } from '../core/paths';
+import { claudeConfigDirs } from '../core/paths';
 import { estimateTokens, firstLine, labelTurns, modelDisplayName, normalizeWorkspace, splitCode, toIso } from '../core/util';
 import {
   type AdapterOptions, type DiscoveredFile, existingDirs, type ParseResult, type ParseWarning, readJsonl,
@@ -20,11 +20,12 @@ export class ClaudeAdapter implements SourceAdapter {
   readonly displayName = 'Claude Code';
   readonly version = '1';
 
-  private base(o: AdapterOptions): string {
-    return path.join(o.pathOverride || claudeConfigDir(), 'projects');
+  /** Candidate `projects` folders, existing or not (diagnostics show the missing ones too). */
+  candidates(o: AdapterOptions): string[] {
+    return (o.pathOverride ? [o.pathOverride] : claudeConfigDirs()).map((d) => path.join(d, 'projects'));
   }
   roots(o: AdapterOptions): string[] {
-    return existingDirs([this.base(o)]);
+    return existingDirs(this.candidates(o));
   }
   watchSpecs(o: AdapterOptions): WatchSpec[] {
     return this.roots(o).map((base) => ({ base, pattern: '*/*.jsonl' }));

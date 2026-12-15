@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Path | `$CLAUDE_CONFIG_DIR` or `~/.claude` → `projects/<slug>/<sessionId>.jsonl` (subagent transcripts in deeper folders are skipped for now) |
+| Path | every existing one of `$CLAUDE_CONFIG_DIR`, `~/.claude`, `$XDG_CONFIG_HOME/claude` (default `~/.config/claude`), deduplicated by real path → `projects/<slug>/<sessionId>.jsonl` (subagent transcripts in deeper folders are skipped for now) |
 | Records | `type: user/assistant` (`message.content` = string or blocks `text`/`thinking`/`tool_use`/`tool_result`/`image`/`document`), `ai-title` (`aiTitle`), `summary`, `last-prompt`, plus bookkeeping types that are ignored |
 | Fields used | `uuid`, `timestamp`, `cwd`, `gitBranch`, `isSidechain`, `isMeta`, `isCompactSummary`, `message.model`, `message.usage` |
 | Mapping | consecutive assistant records are merged into one turn `Rn`. `tool_result` is attached to its `tool_use`. `Bash` → command (exit code from `Exit code N`). `Edit/Write/MultiEdit/NotebookEdit` → fileEdit. Everything else → toolCall |

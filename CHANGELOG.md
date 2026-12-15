@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.1.2 — 2026-12-15
+- Claude Code sessions are now also read from `~/.config/claude` (XDG location) and from `$CLAUDE_CONFIG_DIR` together with `~/.claude`; Codex from both `$CODEX_HOME` and `~/.codex`. Before, only one folder was read, so sessions written to another one were missing.
+- "Detect Sources (Diagnostics)" now lists every folder looked at (found or not) with file counts and the newest file date, the indexed sessions and their latest activity per tool, and what the Sessions view hides (other workspaces, search, filters, limits).
 - Fixed: when several of the most recent session files could not be read, older sessions were skipped for the rest of the indexing pass, so the list could start at a recent date. The full scan now reads every file; unreadable files are reported once ("Show details" opens the ChatTrail log with the file names).
 - Paged groups now say how many sessions are shown ("200 of 1,240"), and the row at the bottom reads "Show more sessions" with the number still hidden.
 

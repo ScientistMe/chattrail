@@ -75,6 +75,10 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
 
 ### Segnalazione utente 2026-12-15 — "vedo solo le chat dal 26 novembre" (v0.1.2)
+- Precisazione utente: mancano le sessioni **più recenti** (26/11 → oggi), nessun `parse failed` nel log. Su questo Mac non riproducibile (sessioni di oggi indicizzate)
+- ✅ Ipotesi principale: le nuove sessioni sono in un'altra cartella. Claude Code legge ora `$CLAUDE_CONFIG_DIR` + `~/.claude` + `~/.config/claude` (XDG), Codex `$CODEX_HOME` + `~/.codex`; cartelle alias (symlink) lette una volta sola. Test unitario
+- ✅ "Detect Sources" riscritto: cartelle (trovate/mancanti) con n. file e data file più recente, sessioni indicizzate e ultima attività per tool, cosa nasconde la vista (altri workspace, ricerca, filtri, limiti). Step di integrazione
+- ❓ In attesa dell'output di "Detect Sources" dal PC dell'utente per confermare la causa
 - ✅ Causa: il circuit breaker per adapter (5 errori → pausa 10 min) durante la scansione completa (ordinata dalle più recenti) saltava in silenzio tutti i file più vecchi. Ora la scansione completa legge sempre tutti i file; il breaker resta solo per i reindex da watcher
 - ✅ Avviso una tantum con il numero di file illeggibili + "Show details" (log con i percorsi)
 - ✅ Paginazione evidente: gruppo "200 of N", riga "Show more sessions" con "N more not shown"

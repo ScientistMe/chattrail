@@ -432,8 +432,52 @@ export function registerCommands(d: Deps): void {
   reg('chattrail.showOutput', () => d.output.show());
   reg('chattrail.openDataFolder', () => vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(d.dataDir)));
   reg('chattrail.detectSources', async () => {
-    const lines = [...d.indexer.stats.entries()].map(([id, s]) => `${sourceLabel(id)}: ${t('{0} files, {1} sessions indexed this run, {2} errors', s.files, s.sessions, s.errors)}${s.lastError ? ` (${s.lastError})` : ''}`);
-    const doc = await vscode.workspace.openTextDocument({ content: `# ${t('Detected sources')}\n\n${lines.map((l) => '- ' + l).join('\n')}\n\nDB driver: ${d.repo.db.name} · FTS5: ${d.repo.db.hasFts5}\n`, language: 'markdown' });
+    // Where each tool's sessions are looked for, what is found there and what the view shows — counts and dates only.
+    const day = (ms: number) => (ms ? new Date(ms).toISOString().slice(0, 10) : '—');
+    const rows = d.store.all();
+    const out: string[] = [`# ${t('ChatTrail — detected sources')}`, ''];
+    const v = d.tree.visibility();
+    out.push(`## ${t('Sessions view')}`, '');
+    out.push(`- ${t('Sessions in the index: {0}', v.total)}`);
+    out.push(`- ${t('Shown in the view: {0}', v.visible)}`);
+    if (v.outsideWorkspace > 0) out.push(`- ${t('Hidden because they belong to other workspaces: {0} (use "Toggle Scope")', v.outsideWorkspace)}`);
+    if (v.search) out.push(`- ${t('Active search: {0}', v.search)}`);
+    if (v.filter) out.push(`- ${t('Active filter: {0}', v.filter)}`);
+    if (config.maxSessions > 0) out.push(`- chattrail.maxSessions = ${config.maxSessions}`);
+    if (config.oldestSessionDate) out.push(`- chattrail.oldestSessionDate = ${config.oldestSessionDate}`);
+    if (config.sessionRetentionDays) out.push(`- chattrail.sessionRetentionDays = ${config.sessionRetentionDays}`);
+    out.push(`- ${t('Indexing: {0}/{1} files', d.indexer.progress.done, d.indexer.progress.total)}`, '');
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Scanning sources…') }, async () => {
+      for (const a of d.indexer.registryAdapters()) {
+        const opts = { pathOverride: config.sourcePath(a.id) || undefined, maxLineLengthChars: config.maxLineLengthChars };
+        const enabled = config.sourceEnabled(a.id);
+        const indexed = rows.filter((r) => r.source === a.id);
+        const newestIdx = indexed.reduce((m, r) => (r.updatedAt > m ? r.updatedAt : m), '');
+        out.push(`## ${sourceLabel(a.id)}${enabled ? '' : ` — ${t('disabled')}`}`, '');
+        const roots = a.roots(opts);
+        const perRoot = new Map(roots.map((r) => [r, { files: 0, newest: 0 }]));
+        if (enabled) {
+          for await (const f of a.discover(opts)) {
+            const root = roots.find((r) => f.path.startsWith(r));
+            const c = root ? perRoot.get(root)! : undefined;
+            if (c) {
+              c.files++;
+              c.newest = Math.max(c.newest, f.mtimeMs);
+            }
+          }
+        }
+        for (const dir of a.candidates?.(opts) ?? roots) {
+          const c = perRoot.get(dir) ?? [...perRoot.entries()].find(([r]) => path.resolve(r) === path.resolve(dir))?.[1];
+          out.push(c ? `- ✓ \`${dir}\` — ${t('{0} files, newest modified {1}', c.files, day(c.newest))}` : fs.existsSync(dir) ? `- = \`${dir}\` — ${t('same folder as above (link)')}` : `- ✗ \`${dir}\` — ${t('not found')}`);
+        }
+        const st = d.indexer.stats.get(a.id);
+        out.push(`- ${t('Indexed sessions: {0}, most recent activity {1}', indexed.length, newestIdx.slice(0, 10) || '—')}`);
+        if (st?.errors) out.push(`- ${t('Unreadable files in the last pass: {0} ({1})', st.errors, st.lastError ?? '')}`);
+        out.push('');
+      }
+    });
+    out.push(`DB: ${d.repo.db.name} · FTS5: ${d.repo.db.hasFts5} · ${t('If a folder you use is missing, set it in the setting "chattrail.sources.<tool>.path".')}`);
+    const doc = await vscode.workspace.openTextDocument({ content: out.join('\n') + '\n', language: 'markdown' });
     await vscode.window.showTextDocument(doc);
   });
   reg('chattrail.exportDiagnostics', async () => {
