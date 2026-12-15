@@ -64,7 +64,16 @@ export class Indexer extends EventEmitter {
   private abort: AbortController | undefined;
   private breakers = new Map<string, Breaker>();
   progress: IndexProgress = { done: 0, total: 0 };
-  private readonly chatTitles = new VsCodeChatTitles(() => this.cfg().chatTitleDirs ?? []);
+  private readonly chatTitles = new VsCodeChatTitles(() => this.cfg().chatTitleDirs ?? [], {
+    get: () => {
+      try {
+        return JSON.parse(this.repo.getKv('vscode.chatLinks') ?? '{}');
+      } catch {
+        return {};
+      }
+    },
+    set: (v) => this.repo.setKv('vscode.chatLinks', JSON.stringify(v)),
+  });
   private toolTitles = new Map<string, string>();
   private titlesReadAt = 0;
   stats = new Map<string, { files: number; sessions: number; errors: number; lastError?: string; failedFiles?: string[]; unrecognized?: number; lastUnrecognized?: string }>();
@@ -170,10 +179,10 @@ export class Indexer extends EventEmitter {
     if (!force && Date.now() - this.titlesReadAt < TITLES_REFRESH_MS) return;
     this.titlesReadAt = Date.now();
     try {
-      const chats = await this.chatTitles.read();
+      const { chats, links } = await this.chatTitles.read();
       const rows = this.repo.listRows().filter((r) => r.source === 'copilot-agent');
-      this.toolTitles = chats.size ? matchHostTitles(rows, chats) : new Map();
-      log.info('vscode chat titles', { chats: chats.size, sessions: rows.length, matched: this.toolTitles.size });
+      this.toolTitles = chats.size ? matchHostTitles(rows, chats, links) : new Map();
+      log.info('vscode chat titles', { chats: chats.size, links: links.size, sessions: rows.length, matched: this.toolTitles.size });
     } catch (e) {
       log.warn('chat titles not readable', { error: (e as Error).message });
       return;

@@ -130,7 +130,7 @@ Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunt
 - ✅ Test unitari (state.vscdb sintetico, rinomina, regole titolo/inizio, migrazione) · demo con titoli `ai-title` · GIF ri-registrate
 - ❌→✅ 0.2.2 non mostrava i titoli: l'id di VS Code (`agent-host-copilotcli:/<id>`) NON è l'id della sessione Copilot CLI (0/104 uguali, probe 3). Collegamento: id di VS Code citato in `user.message.transformedContent`/allegati (adapter `hostRefs`, colonna `host_refs`, migrazione 3, adapter v4) poi ora di creazione ±5 s se univoca; titoli anche da `agentSessions.model.cache`. Test con id diversi come nella realtà
 - ✅ Verifica sul PC utente con `scripts/probe-copilot-titles4.mjs`: 48/82 sessioni con titolo (30 per contenuto, 18 per ora), controllo incrociato 8/8 concordi, 0 discordi. Cartella prima dell'id: `agentSessionData`
-- ⏳ 34 sessioni senza titolo: indagare `…/agentSessionData/<vscodeId>/` (possibile collegamento diretto)
+- ✅ 34 sessioni senza titolo: `~/.config/Code/agentSessionData/<vscodeId>/session.db` contiene `sdkSessionId` (= id CLI) in `session_metadata` / `turn_usage` → collegamento diretto, 84/90 sessioni, 70 con titolo (probe 7). Letto una volta per chat (link salvati in kv), solo chat con titolo, copia temporanea; log del driver silenziato per le copie
 - ✅ v0.2.3 rilasciata (2026-12-15)
 - ✅ Tooltip sessione copriva le righe sotto: posizione/opacità degli hover non sono controllabili dalle estensioni (li posiziona VS Code). Tooltip compatto di default (titolo, inizio chat, tool · progetto · data · tag) + setting `chattrail.sessions.tooltip` = compact/full/off
 

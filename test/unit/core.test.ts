@@ -629,10 +629,10 @@ describe('titles VS Code gives to agent-host chats', () => {
   const A = 'copilot-agent:aaaaaaaa-1111-2222-3333-444444444444';
   const B = 'copilot-agent:bbbbbbbb-5555-6666-7777-888888888888';
   const VS = 'c0de0000-0000-4000-8000-000000000001'; // VS Code's own id for session A, mentioned in its prompts
-  const VS_B = 'feed0000-0000-4000-8000-000000000002'; // VS Code's id for B: only the creation time links them
+  const VS_B = 'feed0000-0000-4000-8000-000000000002'; // VS Code's id for B: linked by agentSessionData/<id>/session.db
   /** synthetic VS Code <User> folder: one workspace state DB with the chat index and the agent sessions cache */
   async function userDir(titleA: string) {
-    const u = tmp();
+    const u = path.join(tmp(), 'User'); // <VS Code data>/User, so agentSessionData sits next to it
     const ws = path.join(u, 'workspaceStorage', 'abc123');
     fs.mkdirSync(ws, { recursive: true });
     const write = async (t: string) => {
@@ -648,12 +648,19 @@ describe('titles VS Code gives to agent-host chats', () => {
         },
       });
       put('agentSessions.model.cache', [
-        { providerType: 'agent-host-copilotcli', resource: `agent-host-copilotcli:/${VS_B}`, label: 'Regression test for rounding', timing: { created: Date.parse('2026-12-14T09:05:02Z') } },
+        { providerType: 'agent-host-copilotcli', resource: `agent-host-copilotcli:/${VS_B}`, label: 'Regression test for rounding', timing: { created: Date.parse('2026-12-01T00:00:00Z') } },
         { providerType: 'agent-host-copilotcli', resource: 'agent-host-copilotcli:/0ddba11a-0000-4000-8000-000000000009', label: 'Some older chat', timing: { created: Date.parse('2026-11-01T10:00:00Z') } },
       ]);
       db.close();
     };
     await write(titleA);
+    // VS Code's per-chat database names the CLI session it runs on (direct link, verified on real data)
+    const chatDir = path.join(path.dirname(u), 'agentSessionData', VS_B);
+    fs.mkdirSync(chatDir, { recursive: true });
+    const sdb = await openDatabase(path.join(chatDir, 'session.db'));
+    sdb.exec('CREATE TABLE session_metadata (key TEXT, value TEXT); CREATE TABLE turn_usage (turn_id TEXT, usage TEXT)');
+    sdb.prepare('INSERT INTO session_metadata VALUES (?, ?)').run('sdk', JSON.stringify({ sdkSessionId: 'bbbbbbbb-5555-6666-7777-888888888888' }));
+    sdb.close();
     return { u, ws, write };
   }
 
@@ -684,6 +691,9 @@ describe('titles VS Code gives to agent-host chats', () => {
       { id: 'd', createdAt: new Date(9e9).toISOString(), hostRefs: { v2: 1, v1: 1 } }, // tie: no guess
     ], chats);
     expect([...m]).toEqual([['a', 'One'], ['b', 'Two']]);
+    // a direct link wins over the content and the time, and takes the chat away from them
+    const d = matchHostTitles([{ id: 'copilot-agent:CLI-1', createdAt: new Date(1_000_500).toISOString(), hostRefs: { v2: 5 } }, { id: 'e', createdAt: new Date(9e9).toISOString(), hostRefs: { v1: 2 } }], chats, new Map([['cli-1', 'v1']]));
+    expect([...d]).toEqual([['copilot-agent:CLI-1', 'One']]);
   });
 
   it('indexes Copilot CLI sessions with the VS Code title, follows renames, keeps the first prompt', async () => {
@@ -700,7 +710,7 @@ describe('titles VS Code gives to agent-host chats', () => {
     await idx.runFull();
     expect(repo.getRow(A)!.title).toBe('Cart total rounding'); // via the id in its prompts
     expect(repo.getRow(A)!.hostRefs).toEqual({ [VS]: 2, '0ddba11a-0000-4000-8000-000000000009': 1 });
-    expect(repo.getRow(B)!.title).toBe('Regression test for rounding'); // via creation time (cache label)
+    expect(repo.getRow(B)!.title).toBe('Regression test for rounding'); // direct link via agentSessionData (cache label)
     expect(repo.getRow(A)!.firstPrompt).toMatch(/^The cart total is off by one cent/);
     const changed: string[] = [];
     idx.on('sessionIndexed', (id: string) => changed.push(id));

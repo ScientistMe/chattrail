@@ -4,9 +4,12 @@
 //     `chat.ChatSessionStore.index`  {entries: {"agent-host-copilotcli:/<vscodeId>": {title, timing: {created}, …}}}
 //     `agentSessions.model.cache`    [{providerType: "agent-host-copilotcli", resource: "agent-host-copilotcli:/<vscodeId>",
 //                                      label, timing: {created}, …}]
-// <vscodeId> is VS Code's own id, NOT the Copilot CLI session id (~/.copilot/session-state/<id>). The link: VS Code's id
-// appears in what it sends to the agent (user.message transformedContent / attachment paths → adapter `hostRefs`), and
-// otherwise the creation times match. `untitled-<uuid>` entries are drafts and are skipped.
+// <vscodeId> is VS Code's own id, NOT the Copilot CLI session id (~/.copilot/session-state/<id>). Links, in order:
+//   1. <VS Code data dir>/agentSessionData/<vscodeId>/session.db: `session_metadata.value` JSON `sdkSessionId`, else
+//      `turn_usage.usage` JSON `_meta.vscode.modelCall.sdkSessionId` = the CLI session id (84 of 90 on the user machine)
+//   2. VS Code's id in what it sends to the agent (user.message transformedContent / attachments → adapter `hostRefs`)
+//   3. creation times within TIME_MATCH_MS, when unambiguous.
+// `untitled-<uuid>` entries are drafts and are skipped.
 // The Copilot CLI's own workspace.yaml `name` is just the first prompt unless the chat was renamed.
 // NFR-SEC-001: the databases are copied to a temp folder and only the copy is opened.
 import * as fs from 'node:fs';
@@ -93,13 +96,24 @@ export interface AgentRow {
 }
 
 /**
- * Session id → VS Code title. 1) the VS Code id the session's prompts mention most (ties are skipped; one VS Code chat
+ * Session id → VS Code title. 0) the direct link from VS Code's per-chat database (`links`: CLI id → VS Code id)
+ * 1) the VS Code id the session's prompts mention most (ties are skipped; one VS Code chat
  * goes to the session that mentions it most) 2) otherwise a VS Code chat created within TIME_MATCH_MS, when exactly one
  * chat and one session are that close.
  */
-export function matchHostTitles(rows: AgentRow[], chats: Map<string, HostChat>): Map<string, string> {
+export function matchHostTitles(rows: AgentRow[], chats: Map<string, HostChat>, links = new Map<string, string>()): Map<string, string> {
+  const out = new Map<string, string>();
+  const usedChats = new Set<string>();
+  // 1. direct: VS Code's per-chat database names the CLI session
+  for (const r of rows) {
+    const chat = links.get(r.id.replace(/^copilot-agent:/, '').toLowerCase());
+    if (!chat || !chats.has(chat) || usedChats.has(chat)) continue;
+    out.set(r.id, chats.get(chat)!.title);
+    usedChats.add(chat);
+  }
   const byChat = new Map<string, { row: string; n: number; tie: boolean }>();
   for (const r of rows) {
+    if (out.has(r.id)) continue;
     const cands = Object.entries(r.hostRefs ?? {}).filter(([id]) => chats.has(id)).sort((a, b) => b[1] - a[1]);
     if (!cands.length || (cands[1] && cands[1][1] === cands[0]![1])) continue;
     const [chat, n] = cands[0]!;
@@ -107,10 +121,8 @@ export function matchHostTitles(rows: AgentRow[], chats: Map<string, HostChat>):
     if (!prev || n > prev.n) byChat.set(chat, { row: r.id, n, tie: false });
     else if (n === prev.n) prev.tie = true;
   }
-  const out = new Map<string, string>();
-  const usedChats = new Set<string>();
   for (const [chat, m] of byChat) {
-    if (m.tie) continue;
+    if (m.tie || usedChats.has(chat)) continue;
     out.set(m.row, chats.get(chat)!.title);
     usedChats.add(chat);
   }
@@ -131,48 +143,107 @@ export function matchHostTitles(rows: AgentRow[], chats: Map<string, HostChat>):
 
 const sig = (f: string): string => ['', '-wal'].map((x) => { try { const s = fs.statSync(f + x); return `${s.mtimeMs}:${s.size}`; } catch { return '-'; } }).join('|');
 
-/** Reads VS Code's agent-host chats, re-reading only the databases that changed since the last call. */
+/** Reads VS Code's agent-host chats and their links to CLI sessions, re-reading only the databases that changed. */
 export class VsCodeChatTitles {
   private perDb = new Map<string, { sig: string; chats: Map<string, HostChat> }>();
+  private perChat = new Map<string, { sig: string; cli?: string }>();
 
-  constructor(private readonly userDirs: () => string[]) {}
+  /** @param known persisted VS Code id → CLI id links: they never change, so each per-chat database is read once */
+  constructor(
+    private readonly userDirs: () => string[],
+    private readonly known: { get(): Record<string, string>; set(v: Record<string, string>): void } = memoryStore(),
+  ) {}
 
-  async read(): Promise<Map<string, HostChat>> {
-    const dbs = stateDbs(this.userDirs());
+  async read(): Promise<{ chats: Map<string, HostChat>; links: Map<string, string> }> {
+    const dirs = this.userDirs();
+    const dbs = stateDbs(dirs);
     for (const k of [...this.perDb.keys()]) if (!dbs.includes(k)) this.perDb.delete(k);
     for (const f of dbs) {
       const s = sig(f);
       if (this.perDb.get(f)?.sig === s) continue;
       this.perDb.set(f, { sig: s, chats: await readOne(f) });
     }
-    const all = new Map<string, HostChat>();
-    for (const { chats } of this.perDb.values()) for (const [id, c] of chats) put(all, id, c);
-    return all;
+    const chats = new Map<string, HostChat>();
+    for (const { chats: c } of this.perDb.values()) for (const [id, x] of c) put(chats, id, x);
+    // only the chats that have a title are worth opening (there can be hundreds of folders)
+    const known = { ...this.known.get() };
+    let learned = false;
+    for (const u of dirs) {
+      const root = path.join(path.dirname(u), 'agentSessionData');
+      for (const vid of chats.keys()) {
+        if (known[vid]) continue;
+        const f = path.join(root, vid, 'session.db');
+        if (!fs.existsSync(f)) continue;
+        const s = sig(f);
+        let e = this.perChat.get(f);
+        if (e?.sig !== s) this.perChat.set(f, (e = { sig: s, cli: await readLink(f) }));
+        if (e.cli) {
+          known[vid] = e.cli;
+          learned = true;
+        }
+      }
+    }
+    if (learned) this.known.set(known);
+    const links = new Map<string, string>();
+    for (const [vid, cli] of Object.entries(known)) if (chats.has(vid) && !links.has(cli)) links.set(cli, vid);
+    return { chats, links };
   }
 }
 
-async function readOne(file: string): Promise<Map<string, HostChat>> {
+function memoryStore(): { get(): Record<string, string>; set(v: Record<string, string>): void } {
+  let v: Record<string, string> = {};
+  return { get: () => v, set: (x) => (v = x) };
+}
+
+/** The Copilot CLI session id a VS Code chat runs on (`sdkSessionId`), from its agentSessionData/<id>/session.db. */
+async function readLink(file: string): Promise<string | undefined> {
+  return withCopy(file, (db) => {
+    const votes = new Map<string, number>();
+    const vote = (v: unknown, w: number) => {
+      if (typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) votes.set(v.toLowerCase(), (votes.get(v.toLowerCase()) ?? 0) + w);
+    };
+    const json = (v: unknown): any => { try { return JSON.parse(String(v)); } catch { return undefined; } }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    try {
+      for (const r of db.prepare('SELECT value FROM session_metadata').all()) vote(json(r.value)?.sdkSessionId, 10);
+    } catch { /* table missing in older chats */ }
+    if (!votes.size) {
+      try {
+        for (const r of db.prepare('SELECT usage FROM turn_usage LIMIT 200').all()) vote(json(r.usage)?._meta?.vscode?.modelCall?.sdkSessionId, 1);
+      } catch { /* no usage */ }
+    }
+    return [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+  }, undefined);
+}
+
+/** Copies a SQLite file (+ -wal) to a temp folder and runs fn on the copy: the original is never opened. */
+async function withCopy<T>(file: string, fn: (db: Awaited<ReturnType<typeof openDatabase>>) => T, fallback: T): Promise<T> {
   const tmp = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'chattrail-vscdb-'));
   try {
-    const copy = path.join(tmp, 'state.vscdb');
+    const copy = path.join(tmp, 'copy.db');
     await fs.promises.copyFile(file, copy);
     if (fs.existsSync(file + '-wal')) await fs.promises.copyFile(file + '-wal', copy + '-wal');
     // the copy is ours: open it normally (a read-only open of a WAL database can fail without its -shm)
-    const db = await openDatabase(copy);
+    const db = await openDatabase(copy, { quiet: true });
     try {
-      const get = (k: string): string | undefined => {
-        const r = db.prepare('SELECT value FROM ItemTable WHERE key = ?').get(k);
-        if (!r?.value) return undefined;
-        return r.value instanceof Uint8Array ? Buffer.from(r.value).toString('utf8') : String(r.value);
-      };
-      return hostChatsFrom(get(CHAT_INDEX_KEY), get(AGENT_CACHE_KEY));
+      return fn(db);
     } finally {
       db.close();
     }
   } catch (e) {
-    log.debug('state db not readable', { file, error: (e as Error).message });
-    return new Map();
+    log.debug('database not readable', { file, error: (e as Error).message });
+    return fallback;
   } finally {
     await fs.promises.rm(tmp, { recursive: true, force: true }).catch(() => undefined);
   }
+}
+
+async function readOne(file: string): Promise<Map<string, HostChat>> {
+  return withCopy(file, (db) => {
+    const get = (k: string): string | undefined => {
+      const r = db.prepare('SELECT value FROM ItemTable WHERE key = ?').get(k);
+      if (!r?.value) return undefined;
+      return r.value instanceof Uint8Array ? Buffer.from(r.value).toString('utf8') : String(r.value);
+    };
+    return hostChatsFrom(get(CHAT_INDEX_KEY), get(AGENT_CACHE_KEY));
+  }, new Map<string, HostChat>());
 }

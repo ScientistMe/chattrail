@@ -142,6 +142,8 @@ class SqlJsDriver implements SqlDriver {
 
 export interface OpenOptions {
   readonly?: boolean;
+  /** no "driver active" log line (temporary copies of other apps' databases) */
+  quiet?: boolean;
   /** force a driver (tests) */
   prefer?: 'node:sqlite' | 'sql.js';
   /** directory holding sql-wasm.wasm for the fallback */
@@ -169,7 +171,7 @@ export async function openDatabase(file: string, opts: OpenOptions = {}): Promis
     if (!opts.readonly && file !== ':memory:') {
       d.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;'); // TR-DB-003
     } else if (!opts.readonly) d.exec('PRAGMA foreign_keys=ON;');
-    log.info('driver active', { driver: d.name, fts5: d.hasFts5 });
+    if (!opts.quiet) log.info('driver active', { driver: d.name, fts5: d.hasFts5 });
     return d;
   }
   // eslint-disable-next-line @typescript-eslint/no-require-imports
