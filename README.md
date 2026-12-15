@@ -13,7 +13,7 @@ ChatTrail indexes the chat history of **Claude Code, OpenAI Codex, GitHub Copilo
 
 It runs locally, makes no network calls, and **never modifies your AI tools' files**.
 
-![ChatTrail: live search in the sidebar, matching lines under each session, the conversation open at the match](media/demo/still.png)
+![ChatTrail: live search in the sidebar, matching lines under each session, the conversation open at the match](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/still.png)
 
 ---
 
@@ -52,7 +52,7 @@ The **Search & Filter** panel sits at the top of the sidebar. Start typing and t
 
 ChatTrail searches titles, notes and **every message**, in **every project**, not only the one you have open. Partial words work too: `retr` finds *retry*.
 
-![Live search: typing filters the list and shows the matching lines under each session](media/demo/search.gif)
+![Live search: typing filters the list and shows the matching lines under each session](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/search.gif)
 
 Power users can type operators straight into the box:
 
@@ -80,7 +80,7 @@ Right-click any session, or select several:
 
 Your favorites, pins and folders stay visible even when the list is limited to the current workspace.
 
-![Organizing sessions: favorite, tags, status and folders](media/demo/organize.gif)
+![Organizing sessions: favorite, tags, status and folders](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/organize.gif)
 
 ## ↕️ Sort and filter
 
@@ -88,7 +88,7 @@ Your favorites, pins and folders stay visible even when the list is limited to t
 - **Group by** date, tool, workspace, folder, tag or status, or show a flat list. Date groups follow the date and direction you sort by.
 - **Filters**: tool, status, period (today, 7 / 30 / 90 days, last year), favorites only, all workspaces or just this one.
 
-![Sorting by creation date, grouping by tool, filtering to Codex](media/demo/sort.gif)
+![Sorting by creation date, grouping by tool, filtering to Codex](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/sort.gif)
 
 ## 📖 Read any conversation
 
@@ -100,7 +100,7 @@ The reader renders the whole session the way you would like to read it:
 - **bookmarks and annotations** on single messages; hide noisy turns;
 - select turns and **copy, export or resume from just those**.
 
-![The reader: header with status, tags and actions, messages with code blocks](media/demo/reader.gif)
+![The reader: header with status, tags and actions, messages with code blocks](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/reader.gif)
 
 ## ▶️ Resume anywhere
 
@@ -114,7 +114,7 @@ A **Context Pack** is a compact Markdown briefing: goal, decisions, files touche
 
 You can also resume **from a specific message**, from **selected messages**, or **several sessions together**. The resume commands are declarative recipes you can override in settings, so you don't have to wait for an update when a CLI changes a flag.
 
-![Resume with…: every available target, from native resume to a hand-over with context](media/demo/resume.gif)
+![Resume with…: every available target, from native resume to a hand-over with context](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/resume.gif)
 
 ## 🗄️ Archive and multi-window
 
