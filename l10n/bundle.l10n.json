@@ -3,6 +3,7 @@
   "Show details": "Show details",
   "ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.": "ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.",
   "Indexing {0}/{1}…": "Indexing {0}/{1}…",
+  "ChatTrail was updated, but another VS Code window still runs version {0}. Reload the other windows (Developer: Reload Window) to finish the update.": "ChatTrail was updated, but another VS Code window still runs version {0}. Reload the other windows (Developer: Reload Window) to finish the update.",
   "Tag session": "Tag session",
   "Tag the active AI session: {0}": "Tag the active AI session: {0}",
   "ChatTrail summarizes the session you asked to compact.": "ChatTrail summarizes the session you asked to compact.",

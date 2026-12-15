@@ -56,14 +56,14 @@ describe('indexing pipeline', () => {
     await indexer.runFull();
     expect(hashTree(FX)).toBe(before);
     const rows = repo.listRows();
-    expect(rows.map((r) => r.source).sort()).toEqual(['claude', 'cline', 'codex', 'continue', 'copilot', 'copilot', 'copilot-agent']);
+    expect(rows.map((r) => r.source).sort()).toEqual(['claude', 'cline', 'codex', 'continue', 'copilot', 'copilot', 'copilot-agent', 'copilot-agent']);
     expect(rows[0]!.updatedAt >= rows[rows.length - 1]!.updatedAt).toBe(true);
     // second pass parses nothing
     let parsed = 0;
     indexer.on('sessionIndexed', () => parsed++);
     await indexer.runFull();
     expect(parsed).toBe(0);
-    expect(indexer.archiveStats().sessions).toBe(7);
+    expect(indexer.archiveStats().sessions).toBe(8);
   });
 
   it('keeps sessions deleted at the source as archived-only (FR-SES-081)', async () => {
@@ -431,9 +431,10 @@ describe('copilot agent host (copilot-agent)', () => {
     const opts = { pathOverride: path.join(FX, 'copilot-agent', 'session-state'), maxLineLengthChars: 1e6 };
     const files: string[] = [];
     for await (const f of a.discover(opts)) files.push(f.path);
-    expect(files).toHaveLength(1); // .session-operation-locks is not a session
-    const st = fs.statSync(files[0]!);
-    const { sessions } = await a.parse({ path: files[0]!, mtimeMs: st.mtimeMs, size: st.size, sourceKey: files[0]! }, opts);
+    expect(files).toHaveLength(2); // .session-operation-locks is not a session
+    const main = files.find((f) => f.includes('aaaaaaaa'))!;
+    const st = fs.statSync(main);
+    const { sessions } = await a.parse({ path: main, mtimeMs: st.mtimeMs, size: st.size, sourceKey: main }, opts);
     const s = sessions[0]!;
     expect(s.id).toBe('copilot-agent:aaaaaaaa-1111-2222-3333-444444444444');
     expect(s.title).toBe('Fix cart total rounding');
@@ -452,6 +453,13 @@ describe('copilot agent host (copilot-agent)', () => {
     expect(all).not.toContain('<context>'); // the raw prompt, not the transformed one
     expect(s.turns[3]!.parts.map((p) => p.kind)).toEqual(['text', 'command', 'error']);
     expect(s.models.length).toBe(2);
+    expect(s.parent).toBeUndefined();
+    // a session started by another session's agent (source agent-<id>) is indexed and linked to it
+    const del = files.find((f) => f.includes('bbbbbbbb'))!;
+    const sd = fs.statSync(del);
+    const d = (await a.parse({ path: del, mtimeMs: sd.mtimeMs, size: sd.size, sourceKey: del }, opts)).sessions[0]!;
+    expect(d.turns.map((t) => t.label)).toEqual(['P1', 'R1']);
+    expect(d.parent).toEqual({ sessionId: 'copilot-agent:aaaaaaaa-1111-2222-3333-444444444444' });
   });
 
   it('parseFlatYaml reads quoted and plain values', async () => {
@@ -565,5 +573,30 @@ describe('lighter archive', () => {
     expect(r.after).toBeLessThan(r.before);
     expect(fs.existsSync(old)).toBe(false);
     expect(JSON.parse(repo.getKv('archive.index')!)['claude:x'].archivePath).toBe(old + '.gz');
+  });
+});
+
+describe('indexer leadership across windows', () => {
+  it('a newer version takes over from a live window running an older one, never the reverse', async () => {
+    const { LeaderLock, compareVersions } = await import('../../src/storage/leaderLock');
+    expect(compareVersions(undefined, '0.1.3')).toBe(-1);
+    expect(compareVersions('0.1.10', '0.1.9')).toBe(1);
+    expect(compareVersions('0.2.0', '0.2.0')).toBe(0);
+    const file = path.join(tmp(), 'indexer.lock');
+    const other = process.ppid; // a live process that is not us
+    // a 0.1.x window (no version in the lock) holds the lock → the update takes over and says so
+    fs.writeFileSync(file, JSON.stringify({ pid: other, at: Date.now() }));
+    const fresh = new LeaderLock(file, '0.1.3');
+    expect(fresh.tryAcquire()).toBe(true);
+    expect(fresh.preemptedOlder).toBe('0.1.x');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).version).toBe('0.1.3');
+    fresh.release();
+    // a newer live holder is respected
+    fs.writeFileSync(file, JSON.stringify({ pid: other, at: Date.now(), version: '0.2.0' }));
+    const older = new LeaderLock(file, '0.1.3');
+    expect(older.tryAcquire()).toBe(false);
+    // same version: the first one keeps it
+    fs.writeFileSync(file, JSON.stringify({ pid: other, at: Date.now(), version: '0.1.3' }));
+    expect(new LeaderLock(file, '0.1.3').tryAcquire()).toBe(false);
   });
 });

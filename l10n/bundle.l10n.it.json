@@ -314,5 +314,6 @@
   "Share…": "Condividi…",
   "by {0}": "di {0}",
   "local summary, no AI": "riassunto locale, senza AI",
-  "outdated: the session continued": "superato: la sessione è proseguita"
+  "outdated: the session continued": "superato: la sessione è proseguita",
+  "ChatTrail was updated, but another VS Code window still runs version {0}. Reload the other windows (Developer: Reload Window) to finish the update.": "ChatTrail è stato aggiornato, ma un'altra finestra di VS Code usa ancora la versione {0}. Ricarica le altre finestre (Developer: Reload Window) per completare l'aggiornamento."
 }

@@ -118,12 +118,20 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
   );
 
   // multi-window: one indexer leader, others follow DB changes (TR-DB-011)
-  lock = new LeaderLock(path.join(dataDir, 'indexer.lock'));
+  lock = new LeaderLock(path.join(dataDir, 'indexer.lock'), String(ctx.extension.packageJSON.version ?? '0'));
   const reindex = async () => {
     if (!lock!.leader && !lock!.tryAcquire()) {
       store.reload();
       tree.refreshData();
       return;
+    }
+    if (lock!.preemptedOlder) {
+      const old = lock!.preemptedOlder;
+      lock!.preemptedOlder = undefined;
+      log.warn('took over indexing from a window running an older version', { old });
+      void vscode.window.showInformationMessage(
+        t('ChatTrail was updated, but another VS Code window still runs version {0}. Reload the other windows (Developer: Reload Window) to finish the update.', old),
+      );
     }
     await indexer.runFull();
     store.reload();

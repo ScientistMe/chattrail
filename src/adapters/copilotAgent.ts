@@ -43,7 +43,7 @@ export function parseFlatYaml(text: string): Record<string, string> {
 export class CopilotAgentAdapter implements SourceAdapter {
   readonly id = 'copilot-agent' as const;
   readonly displayName = 'Copilot CLI';
-  readonly version = '1';
+  readonly version = '2'; // 2: VS Code prompts carry parentAgentTaskId; only in-session sub-agents are skipped
 
   candidates(o: AdapterOptions): string[] {
     return [o.pathOverride ? o.pathOverride : path.join(home(), '.copilot', 'session-state')];
@@ -105,6 +105,15 @@ export class CopilotAgentAdapter implements SourceAdapter {
       return cur;
     };
 
+    // Main thread vs in-session sub-agents. Verified on real data (VS Code 1.147): EVERY prompt typed in VS Code carries
+    // data.parentAgentTaskId, so that field says nothing. Sub-agent events carry a top-level agentId; prompts from
+    // another session's agent have source "agent-<sessionId>" (a delegated session, linked as parent below).
+    const users = events.filter((e) => e?.type === 'user.message');
+    const answers = events.filter((e) => e?.type === 'assistant.message');
+    const userMainOnly = users.some((e) => !e.agentId);
+    const answerMainOnly = answers.some((e) => !e.agentId && !e.data?.parentToolCallId);
+    let parentSession: string | undefined;
+
     for (const e of events) {
       if (!e || typeof e !== 'object' || typeof e.type !== 'string') continue;
       const d = e.data ?? {};
@@ -133,11 +142,11 @@ export class CopilotAgentAdapter implements SourceAdapter {
         case 'user.message': {
           seen.user++;
           if (typeof d.source === 'string') seen.srcs.add(d.source.startsWith('agent-') ? 'agent-*' : d.source);
-          // sub-agent prompts belong to a task, not to the conversation
-          if (d.parentAgentTaskId || (typeof d.source === 'string' && d.source.startsWith('agent-'))) {
-            seen.subUser++;
+          if (userMainOnly && e.agentId) {
+            seen.subUser++; // an in-session sub-agent's prompt
             break;
           }
+          if (!parentSession && typeof d.source === 'string' && d.source.startsWith('agent-')) parentSession = d.source.slice('agent-'.length);
           const text = typeof d.content === 'string' ? d.content : '';
           if (!text.trim()) {
             seen.emptyUser++;
@@ -149,7 +158,7 @@ export class CopilotAgentAdapter implements SourceAdapter {
         }
         case 'assistant.message': {
           seen.assistant++;
-          if (d.parentToolCallId) {
+          if (answerMainOnly && (e.agentId || d.parentToolCallId)) {
             seen.subAssistant++; // sub-agent output
             break;
           }
@@ -233,6 +242,7 @@ export class CopilotAgentAdapter implements SourceAdapter {
         fileSizeBytes: file.size,
       },
       flags: { isCompacted: compacted, isInterrupted: interrupted, isArchivedOnly: false, hasWarnings: warnings.length > 0, promptsOnly: false },
+      parent: parentSession && parentSession !== sid ? { sessionId: `copilot-agent:${parentSession}` } : undefined,
     };
     return { sessions: [s], logEvents: [], warnings };
   }

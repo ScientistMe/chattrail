@@ -106,8 +106,11 @@ export class ReaderPanel {
     const m = this.d.meta.get(this.sessionId);
     const total = this.d.repo.turnCount(this.sessionId);
     const links = m.links.map((l) => ({ id: l.sessionId, title: this.d.meta.get(l.sessionId).customTitle ?? this.d.store.get(l.sessionId)?.title ?? l.sessionId, note: l.note }));
-    const children = this.d.store.all().filter((r) => this.d.meta.get(r.id).parent?.sessionId === this.sessionId).map((r) => ({ id: r.id, title: r.title, fromTurn: this.d.meta.get(r.id).parent?.fromTurn }));
-    const parent = m.parent ? { id: m.parent.sessionId, title: this.d.store.get(m.parent.sessionId)?.title ?? m.parent.sessionId, fromTurn: m.parent.fromTurn } : undefined;
+    // derived sessions: forks made by ChatTrail (metadata) or sessions the tool itself started from this one (row.parent)
+    const parentOf = (r: { id: string; parent?: { sessionId: string; fromTurn?: string } }) => this.d.meta.get(r.id).parent ?? r.parent;
+    const children = this.d.store.all().filter((r) => parentOf(r)?.sessionId === this.sessionId).map((r) => ({ id: r.id, title: r.title, fromTurn: parentOf(r)?.fromTurn }));
+    const pr = m.parent ?? row.parent;
+    const parent = pr ? { id: pr.sessionId, title: this.d.store.get(pr.sessionId)?.title ?? pr.sessionId, fromTurn: pr.fromTurn } : undefined;
     const best = this.d.resume.bestOption({ ...row, turns: [] });
     const tokens = (row.stats.tokensIn ?? 0) + (row.stats.tokensOut ?? 0);
     void this.panel.webview.postMessage({

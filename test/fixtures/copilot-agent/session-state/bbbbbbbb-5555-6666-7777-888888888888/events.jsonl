@@ -1,0 +1,3 @@
+{"type": "session.start", "data": {"sessionId": "bbbbbbbb-5555-6666-7777-888888888888", "producer": "copilot-agent", "startTime": "2026-12-14T09:05:00.000Z", "selectedModel": "gpt-5.4", "context": {"cwd": "/work/shop"}}, "id": "x0", "timestamp": "2026-12-14T09:05:00.000Z", "parentId": null}
+{"type": "user.message", "data": {"content": "Write a regression test for cart rounding", "parentAgentTaskId": "task-9", "source": "agent-aaaaaaaa-1111-2222-3333-444444444444", "messageId": "m1"}, "id": "x1", "timestamp": "2026-12-14T09:05:01.000Z", "parentId": "x0"}
+{"type": "assistant.message", "data": {"messageId": "m2", "model": "gpt-5.4", "content": "Added cart.rounding.test.ts."}, "id": "x2", "timestamp": "2026-12-14T09:06:00.000Z", "parentId": "x1"}

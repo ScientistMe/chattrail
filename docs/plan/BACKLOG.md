@@ -98,6 +98,12 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Test unitario: 8 file recenti illeggibili + 20 vecchi → 20 indicizzati (con il codice precedente: 0)
 - ❓ Da verificare sul PC dell'utente: righe `parse failed` in Output → ChatTrail; pulizia automatica di Claude Code (`cleanupPeriodDays`, default 30 giorni)
 
+### Segnalazione utente 2026-12-15 (2) — con la 0.1.2 le sessioni Copilot CLI ancora assenti
+Diagnosi con prompt eseguito sul PC utente (solo conteggi): `smoke` del repo → copilot-agent 82 file, solo 14 sessioni; nei 68 scartati il 100% dei `user.message` ha `parentAgentTaskId`. L'indice dell'utente: `session-state` mai scansionato, file Copilot tutti ancora `adapter v1` ⇒ l'indicizzatore 0.1.2 non è mai partito.
+- ✅ Adapter `copilot-agent` v2: `parentAgentTaskId` è su ogni prompt di VS Code → escludo solo eventi con `agentId` di primo livello (sub-agent interni) se esiste un thread principale; sessioni con `source: agent-<id>` indicizzate e collegate come figlie (reader: "Derivata da" / "Fork / derivate" anche per link creati dal tool). Fixture aggiornata alla forma reale + sessione delegata
+- ✅ Leader multi-finestra con versione nel lock: una versione più nuova subentra a una finestra viva con versione vecchia (0.1.x non scriveva la versione) e chiede di ricaricare le altre finestre; il leader vecchio-ma-aggiornato cede a uno più nuovo. Test
+- ✅ Script diagnostici: `scripts/diagnose-db.mjs` (indice ChatTrail: conteggi/date per sorgente, parse_state), `smoke-adapters` modalità dettaglio, motivo dettagliato quando un file non produce sessioni
+
 ## Compattazione sessioni (richiesta utente 2026-12-15) — v0.2.0
 Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunto, riassunto nel reader, archivio più leggero, condivisione (collega / altro LLM). Anticipa parte della Fase 6 (FR-RES-052 modalità LLM, FR-LLM-010..014).
 - ✅ C1 · Livello LLM via `vscode.lm`: scelta modello (`ChatTrail: Choose AI Model…`, setting `chattrail.llm.model` = vuoto/`none`/`<vendor>/<id>`), consenso esplicito per modello prima di inviare contenuti (FR-LLM-013), segreti sempre redatti

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Fixed: most Copilot CLI / agent sessions from VS Code were skipped. Every prompt typed in VS Code is marked as a task of the agent host (`parentAgentTaskId`), which was read as "sub-agent". Only in-session sub-agents are now left out; sessions started by another session's agent are indexed and linked to it ("Derived from"). Verified on real data from VS Code 1.147.
+- Fixed: after an update, a VS Code window not yet reloaded kept running the old version as the indexing "leader", so the new version never indexed. The newest version now takes over and asks you to reload the other windows.
 - **Compact a session**: a short briefing of a long chat (goal, state, decisions, files, open problems, next steps, key facts), written by an AI model you choose in VS Code (Copilot, Claude, …) or built locally without AI. Very large sessions are summarized part by part. ChatTrail asks before sending a session to a provider and masks secrets first.
 - **Continue from summary**: a new chat in any tool, carrying the summary and the last messages instead of the whole history.
 - **Share context**: copy, save or open the summary or a full Context Pack for a colleague or another AI chat, always redacted.
