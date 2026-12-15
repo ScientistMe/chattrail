@@ -1,5 +1,6 @@
 {
   "cmd.search": "Search…",
+  "cmd.quickSearch": "Quick Search (Command Bar)…",
   "cmd.searchAnnotations": "Search Annotations",
   "cmd.goToFavorite": "Go to Favorite…",
   "cmd.quickFilter": "Filter Sessions…",
@@ -93,6 +94,7 @@
   "cfg.srcpath.kilo": "Override the Kilo Code data path.",
   "view.container": "ChatTrail",
   "view.sessions": "Sessions",
+  "view.search": "Search & Filter",
   "welcome.empty": "No AI sessions found yet.\n[Detect Sources](command:chattrail.detectSources)\n[Open Settings](command:workbench.action.openSettings?%5B%22chattrail.sources%22%5D)",
   "walk.title": "Get started with ChatTrail",
   "walk.desc": "Find, organize and resume every AI chat.",

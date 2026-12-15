@@ -2,7 +2,7 @@
   "name": "chattrail",
   "displayName": "ChatTrail",
   "description": "%ext.desc%",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "danieleciattaglia",
   "license": "MIT",
   "author": "Reeo",
@@ -60,10 +60,18 @@
     "views": {
       "chattrail": [
         {
+          "type": "webview",
+          "id": "chattrail.searchPanel",
+          "name": "%view.search%",
+          "contextualTitle": "ChatTrail",
+          "initialSize": 150
+        },
+        {
           "id": "chattrail.sessions",
           "name": "%view.sessions%",
           "icon": "media/chattrail.svg",
-          "contextualTitle": "ChatTrail"
+          "contextualTitle": "ChatTrail",
+          "initialSize": 600
         }
       ]
     },
@@ -77,6 +85,12 @@
       {
         "command": "chattrail.search",
         "title": "%cmd.search%",
+        "category": "ChatTrail",
+        "icon": "$(search)"
+      },
+      {
+        "command": "chattrail.quickSearch",
+        "title": "%cmd.quickSearch%",
         "category": "ChatTrail",
         "icon": "$(search)"
       },
@@ -376,19 +390,9 @@
           "when": "view == chattrail.sessions"
         },
         {
-          "command": "chattrail.quickFilter",
-          "group": "navigation@2",
-          "when": "view == chattrail.sessions"
-        },
-        {
           "command": "chattrail.clearFilters",
           "group": "navigation@3",
           "when": "view == chattrail.sessions && chattrail.filtered"
-        },
-        {
-          "command": "chattrail.groupBy",
-          "group": "navigation@4",
-          "when": "view == chattrail.sessions"
         },
         {
           "command": "chattrail.createFolder",
@@ -403,6 +407,21 @@
         {
           "command": "chattrail.configureSort",
           "group": "1_view@1",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.groupBy",
+          "group": "1_view@0",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.quickFilter",
+          "group": "1_view@5",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.quickSearch",
+          "group": "1_view@6",
           "when": "view == chattrail.sessions"
         },
         {

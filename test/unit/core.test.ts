@@ -106,6 +106,14 @@ describe('search', () => {
     expect(s.search.search('expon*').results.length).toBeGreaterThan(0);
     expect(s.search.search('debounce source:copilot').results.every((x) => x.sessionId.startsWith('copilot:'))).toBe(true);
   });
+  it('search-as-you-type matches word prefixes and titles (B2/B3)', () => {
+    expect(s.search.search('backo').results.filter((x) => x.where === 'turn')).toHaveLength(0); // messages: whole tokens only
+    const live = s.search.search('backo', { prefix: true });
+    expect(live.results.some((x) => x.sessionId === 'claude:11111111-aaaa-bbbb-cccc-000000000001' && x.where === 'turn')).toBe(true);
+    const title = s.repo.getRow('claude:11111111-aaaa-bbbb-cccc-000000000001')!.title;
+    const word = title.split(/\s+/).find((w) => w.length > 4)!;
+    expect(s.search.search(word.slice(0, 4), { prefix: true }).results.some((x) => x.where === 'meta' && x.sessionId.startsWith('claude:1111'))).toBe(true);
+  });
   it('regex search with snippets', () => {
     const r = s.search.search('/TS\\d{4}/');
     expect(r.results.length).toBe(0); // command output is not indexed text
@@ -296,5 +304,20 @@ describe('manifest', () => {
     const refs = [...new Set(text.match(/media\/[\w.-]+/g) ?? [])];
     expect(refs.length).toBeGreaterThan(0);
     for (const r of refs) expect(fs.existsSync(path.join(root, r)), r).toBe(true);
+  });
+});
+
+describe('sidebar search helpers', () => {
+  it('snippetLabel strips «» markers into highlight ranges', async () => {
+    const { snippetLabel } = await import('../../src/core/util');
+    expect(snippetLabel('use «exponential»\n  «backoff» here')).toEqual({ text: 'use exponential backoff here', highlights: [[4, 15], [16, 23]] });
+    expect(snippetLabel('no markers')).toEqual({ text: 'no markers', highlights: [] });
+  });
+  it('panelQuery builds operator syntax from the filter panel', async () => {
+    const { panelQuery } = await import('../../src/services/query');
+    const now = new Date(2026, 11, 15, 10, 0, 0);
+    expect(panelQuery({ source: '', status: '', period: 'any', fav: false }, now)).toBe('');
+    expect(panelQuery({ source: 'codex', status: 'revisit', period: '7d', fav: true }, now)).toBe('source:codex status:revisit is:fav after:2026-12-08');
+    expect(panelQuery({ source: '', status: '', period: 'today', fav: false }, now)).toBe('after:2026-12-15');
   });
 });

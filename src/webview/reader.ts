@@ -309,6 +309,16 @@ function focusTurn(i: number): void {
   setTimeout(() => e?.classList.remove('flash'), 1500);
 }
 let pendingFocus: number | undefined;
+let pendingFind: string | undefined;
+
+/** Pre-fill the find bar (opened from a sidebar search hit) and highlight every occurrence. */
+function openFind(q: string): void {
+  pendingFind = undefined;
+  findBar.hidden = false;
+  findInput.value = q;
+  rxCb.checked = false;
+  runFind();
+}
 
 // ---------- find (FR-RDR-005) ----------
 const findInput = el('input', { type: 'search', placeholder: L.find, 'aria-label': L.find }) as HTMLInputElement;
@@ -410,18 +420,23 @@ window.addEventListener('message', (ev) => {
   if (m.type === 'init') {
     Object.assign(state, { header: m.header, meta: m.meta, folders: m.folders, links: m.links, children: m.children, parent: m.parent, total: m.total });
     if (m.focusTurn !== undefined) pendingFocus = m.focusTurn;
+    if (m.find) pendingFind = m.find;
     render();
   } else if (m.type === 'turns') {
     for (const t of m.turns as Turn[]) state.turns.set(t.index, t);
     state.total = m.total;
     render();
-    if (findInput.value && !findBar.hidden) runFind();
+    if (pendingFind) openFind(pendingFind);
+    else if (findInput.value && !findBar.hidden) runFind();
     if (pendingFocus !== undefined && state.turns.has(pendingFocus)) {
       const f = pendingFocus;
       pendingFocus = undefined;
       requestAnimationFrame(() => focusTurn(f));
     }
-  } else if (m.type === 'focus') focusTurn(m.turnIndex);
+  } else if (m.type === 'focus') {
+    if (m.find) openFind(m.find);
+    focusTurn(m.turnIndex);
+  }
 });
 
 post({ type: 'ready' });

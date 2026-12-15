@@ -18,6 +18,7 @@ import { Repository } from './storage/repository';
 import { openDatabase, type SqlDriver } from './storage/sqlDriver';
 import { activeSession, registerCommands } from './ui/commands';
 import { ReaderPanel } from './ui/readerPanel';
+import { SearchPanel } from './ui/searchPanel';
 import { SessionsTree } from './ui/sessionsTree';
 
 const log = new Logger('main');
@@ -67,12 +68,15 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
   const view = vscode.window.createTreeView('chattrail.sessions', { treeDataProvider: tree, dragAndDropController: tree, canSelectMany: true, showCollapseAll: true });
   tree.view = view;
   ctx.subscriptions.push(view);
+  const searchPanel = new SearchPanel(ctx, tree, () => store.all().map((r) => r.source));
+  ctx.subscriptions.push(vscode.window.registerWebviewViewProvider(SearchPanel.viewType, searchPanel, { webviewOptions: { retainContextWhenHidden: true } }));
+  searchPanel.applyInitial();
   void vscode.commands.executeCommand('setContext', 'chattrail.filtered', !!tree.query);
 
   // live refresh
   const reloadStore = debounce(() => {
     store.reload();
-    tree.refresh();
+    tree.refreshData();
   }, 300);
   indexer.on('sessionIndexed', (id: string) => {
     reloadStore();
@@ -84,7 +88,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     view.message = tree.indexingMessage ?? tree.scopeMessage;
   });
   meta.on('changed', (ids: string[]) => {
-    tree.refresh();
+    tree.refreshData();
     ReaderPanel.refreshAll(ids.length ? ids : undefined);
     updateStatusBar();
   });
@@ -103,12 +107,12 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
   const reindex = async () => {
     if (!lock!.leader && !lock!.tryAcquire()) {
       store.reload();
-      tree.refresh();
+      tree.refreshData();
       return;
     }
     await indexer.runFull();
     store.reload();
-    tree.refresh();
+    tree.refreshData();
   };
   // Every window (leader included) reloads when ANOTHER window/IDE wrote to the shared DB:
   // PRAGMA data_version only changes for commits made by other connections.
@@ -119,7 +123,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     if (v !== lastDataVersion) {
       meta.reloadFromDb();
       store.reload();
-      tree.refresh();
+      tree.refreshData();
       ReaderPanel.refreshAll();
     }
     lastDataVersion = v;
@@ -151,7 +155,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     }
   };
 
-  const deps = { ctx, repo, store, meta, search, resume, indexer, tree, view, dataDir, output, reindex };
+  const deps = { ctx, repo, store, meta, search, resume, indexer, tree, view, searchPanel, dataDir, output, reindex };
   registerCommands(deps);
 
   // status bar: tag active session (FR-SES-053)
@@ -194,7 +198,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     search: (q) => search.search(q),
     onDidIndexSession: onIndexed.event,
     // internals for the integration suite only (never part of the public API contract)
-    ...(process.env.CHATTRAIL_TEST === '1' ? { _test: { tree, view, meta, store, repo } } : {}),
+    ...(process.env.CHATTRAIL_TEST === '1' ? { _test: { tree, view, meta, store, repo, searchPanel } } : {}),
   } as ChatTrailApi;
 }
 

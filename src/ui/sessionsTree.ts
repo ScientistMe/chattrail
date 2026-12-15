@@ -3,10 +3,10 @@ import * as vscode from 'vscode';
 import { config } from '../core/config';
 import type { Folder, SessionMetadata, SessionRow } from '../core/model';
 import { sourceLabel } from '../core/model';
-import { samePath } from '../core/util';
+import { samePath, snippetLabel } from '../core/util';
 import type { MetadataService } from '../services/metadataService';
 import { isEmptyQuery, matchesRow, matchesText, parseQuery } from '../services/query';
-import type { SearchService } from '../services/searchService';
+import type { SearchResult, SearchService } from '../services/searchService';
 import type { SessionStore } from '../services/sessionStore';
 import type { ResumeService } from '../resume/resumeService';
 import { bytes, COLOR_THEME, relative, shortDateTime, SOURCE_ICONS } from './format';
@@ -22,7 +22,18 @@ export type Node =
   | { type: 'noFolder'; sessions: SessionRow[]; limit: number }
   | { type: 'foldersRoot' }
   | { type: 'session'; row: SessionRow; parentKey: string }
-  | { type: 'more'; parentKey: string; remaining: number };
+  | { type: 'more'; parentKey: string; remaining: number }
+  | { type: 'hit'; sessionId: string; hit: SearchResult; parentKey: string };
+
+/** Live search from the sidebar panel: sessions with matches, and their matching lines (B3). */
+export interface TreeSearch {
+  text: string;
+  /** first positive term, pre-filled in the reader's find bar */
+  highlight: string;
+  hits: Map<string, SearchResult[]>;
+  total: number;
+  truncated: boolean;
+}
 
 const MIME = 'application/vnd.code.tree.chattrail.sessions';
 
@@ -34,6 +45,9 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
 
   query = '';
   containsIds: Set<string> | undefined; // FR-SES-020 "contains…" (full-text)
+  searchState: TreeSearch | undefined;
+  private readonly _onDidSearch = new vscode.EventEmitter<void>();
+  readonly onDidSearch = this._onDidSearch.event;
   groupBy: GroupBy;
   sort: { key: SortKey; desc: boolean }[];
   private limits = new Map<string, number>();
@@ -75,9 +89,37 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     this.refresh(true);
   }
 
+  /** Data changed (indexing, another window): re-run an active search so new matches show up. */
+  refreshData(): void {
+    if (this.searchState) this.setSearch(this.searchState.text);
+    else this.refresh();
+  }
+
+  /** Run (or clear) the sidebar live search. Text terms are prefix-matched so results appear while typing. */
+  setSearch(text: string): void {
+    const q = text.trim();
+    if (!q) this.searchState = undefined;
+    else {
+      const res = this.search.search(`${q} ${this.query}`.trim(), { limit: 3000, prefix: true });
+      const hits = new Map<string, SearchResult[]>();
+      for (const r of res.results) {
+        let list = hits.get(r.sessionId);
+        if (!list) hits.set(r.sessionId, (list = []));
+        if (r.where === 'turn') list.push(r);
+      }
+      for (const list of hits.values()) list.sort((a, b) => (a.turnIndex ?? 0) - (b.turnIndex ?? 0));
+      const first = parseQuery(q).terms.find((x) => !x.neg);
+      this.searchState = { text: q, highlight: first?.text ?? '', hits, total: res.total, truncated: res.truncated };
+    }
+    void vscode.commands.executeCommand('setContext', 'chattrail.filtered', !!this.query || !!this.containsIds || !!this.searchState);
+    this.refresh(true);
+    this._onDidSearch.fire();
+  }
+
   updateDescription(): void {
     if (!this.view) return;
     const parts: string[] = [];
+    if (this.searchState) parts.push(`🔍 ${this.searchState.text}`);
     if (this.query) parts.push(`⊘ ${this.query}`);
     if (this.containsIds) parts.push(t('contains…'));
     if (config.scope === 'workspace' && vscode.workspace.workspaceFolders?.length) parts.push(t('workspace'));
@@ -107,8 +149,10 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     let rows = this.store.all().filter((r) => {
       const m = this.meta.get(r.id);
       if (m.hidden && !q.is.includes('hidden')) return false;
-      if ((!ignoreScope && !this.scopeOk(r)) || !this.retentionOk(r)) return false;
+      // searching looks everywhere: a hit in another workspace must not be hidden by the scope (B2)
+      if ((!ignoreScope && !this.searchState && !this.scopeOk(r)) || !this.retentionOk(r)) return false;
       if (this.containsIds && !this.containsIds.has(r.id)) return false;
+      if (this.searchState && !this.searchState.hits.has(r.id)) return false;
       if (isEmptyQuery(q)) return true;
       return matchesRow(r, m, q, ctx) && matchesText(r, m, q);
     });
@@ -157,7 +201,7 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
       const m = this.meta.get(r.id);
       switch (this.groupBy) {
         case 'date': {
-          const ts = Date.parse(r.updatedAt);
+          const ts = Date.parse(this.sort[0]?.key === 'created' ? r.createdAt : r.updatedAt); // groups follow the chosen date (B4)
           if (ts >= startOfDay) add('1', t('Today'), r, 'calendar');
           else if (ts >= startOfDay - 86_400_000) add('2', t('Yesterday'), r, 'calendar');
           else if (ts >= startOfDay - 6 * 86_400_000) add('3', t('This week'), r, 'calendar');
@@ -182,7 +226,7 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
         default: add('all', '', r);
       }
     }
-    const keys = [...buckets.keys()].sort((a, b) => (a === '~' ? 1 : b === '~' ? -1 : this.groupBy === 'date' ? a.localeCompare(b) : (buckets.get(a)!.label).localeCompare(buckets.get(b)!.label)));
+    const keys = [...buckets.keys()].sort((a, b) => (a === '~' ? 1 : b === '~' ? -1 : this.groupBy === 'date' ? a.localeCompare(b) * (this.sort[0]?.desc === false && ['updated', 'created'].includes(this.sort[0].key) ? -1 : 1) : (buckets.get(a)!.label).localeCompare(buckets.get(b)!.label)));
     return keys.map((k) => {
       const b = buckets.get(k)!;
       return { type: 'group', id: `g:${k}`, label: b.label, icon: b.icon, sessions: b.rows, limit: this.limits.get(`g:${k}`) ?? config.pageSize };
@@ -222,6 +266,14 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
         return [...subs, ...this.page(this.folderSessions(node.folder.id), node.folder.id, node.limit)];
       }
       case 'noFolder': return this.page(node.sessions, 'noFolder', node.limit);
+      case 'session': {
+        const hits = this.searchState?.hits.get(node.row.id) ?? [];
+        const key = `hits:${node.parentKey}:${node.row.id}`;
+        const limit = this.limits.get(key) ?? 30;
+        const out: Node[] = hits.slice(0, limit).map((hit) => ({ type: 'hit', sessionId: node.row.id, hit, parentKey: key }));
+        if (hits.length > limit) out.push({ type: 'more', parentKey: key, remaining: hits.length - limit });
+        return out;
+      }
       default: return [];
     }
   }
@@ -249,7 +301,8 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
   }
 
   loadMore(n: Extract<Node, { type: 'more' }>): void {
-    this.limits.set(n.parentKey, (this.limits.get(n.parentKey) ?? config.pageSize) + config.pageSize);
+    const step = n.parentKey.startsWith('hits:') ? 30 : config.pageSize;
+    this.limits.set(n.parentKey, (this.limits.get(n.parentKey) ?? step) + step);
     this._onDidChange.fire(undefined);
   }
 
@@ -301,7 +354,20 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
         return it;
       }
       case 'session': return this.sessionItem(n.row, n.parentKey);
+      case 'hit': return this.hitItem(n);
     }
+  }
+
+  private hitItem(n: Extract<Node, { type: 'hit' }>): vscode.TreeItem {
+    const { text, highlights } = snippetLabel(n.hit.snippet);
+    const it = new vscode.TreeItem({ label: text, highlights });
+    it.id = `hit:${n.parentKey}:${n.hit.turnIndex}`;
+    it.description = n.hit.label;
+    it.iconPath = new vscode.ThemeIcon(n.hit.role === 'user' ? 'account' : 'hubot');
+    it.tooltip = n.hit.snippet.replace(/[«»]/g, '');
+    it.contextValue = 'hit';
+    it.command = { command: 'chattrail.openSession', title: t('Open'), arguments: [n.sessionId, n.hit.turnIndex, this.searchState?.highlight] };
+    return it;
   }
 
   private sessionItem(r: SessionRow, parentKey: string): vscode.TreeItem {
@@ -310,9 +376,11 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     const title = m.customTitle ?? r.title;
     const it = new vscode.TreeItem(`${status}${m.favorite ? '★ ' : ''}${title}`);
     it.id = `s:${parentKey}:${r.id}`;
+    const nHits = this.searchState?.hits.get(r.id)?.length ?? 0;
+    if (nHits) it.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
     const msgs = r.stats.promptCount + r.stats.responseCount;
     const desc = [r.workspace?.name, shortDateTime(r.updatedAt), t('{0} msg', msgs), bytes(r.stats.fileSizeBytes)].filter(Boolean).join(' · ');
-    it.description = desc + (r.flags.isArchivedOnly ? ` · ${t('archived')}` : '') + (m.tags.length ? '  ' + m.tags.map((x) => `#${x}`).join(' ') : '');
+    it.description = (nHits ? t('{0} matches', nHits) + ' · ' : '') + desc + (r.flags.isArchivedOnly ? ` · ${t('archived')}` : '') + (m.tags.length ? '  ' + m.tags.map((x) => `#${x}`).join(' ') : '');
     it.iconPath = new vscode.ThemeIcon(SOURCE_ICONS[r.source] ?? 'comment-discussion', m.color ? new vscode.ThemeColor(COLOR_THEME[m.color] ?? m.color) : undefined);
     it.tooltip = this.tooltip(r, m);
     const opts = this.resume.options(r as never);
@@ -400,3 +468,4 @@ function safeRe(s: string): RegExp | undefined {
     return undefined;
   }
 }
+

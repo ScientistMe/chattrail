@@ -14,6 +14,7 @@ import type { ResumeService } from '../resume/resumeService';
 import { exportMarkdown } from '../services/exportService';
 import { COLORS, relative, shortDateTime } from './format';
 import { ReaderPanel } from './readerPanel';
+import type { SearchPanel } from './searchPanel';
 import type { GroupBy, Node, SessionsTree, SortKey } from './sessionsTree';
 
 const t = vscode.l10n.t;
@@ -29,6 +30,7 @@ export interface Deps {
   indexer: Indexer;
   tree: SessionsTree;
   view: vscode.TreeView<Node>;
+  searchPanel: SearchPanel;
   dataDir: string;
   output: vscode.OutputChannel;
   reindex: () => Promise<void>;
@@ -58,9 +60,9 @@ export function registerCommands(d: Deps): void {
     if (dbl && config.doubleClickAction === 'resume') return d.resume.resume(id); // FR-SES-005
     ReaderPanel.open(d, id);
   });
-  reg('chattrail.openSession', async (arg?: Arg, turn?: number) => {
+  reg('chattrail.openSession', async (arg?: Arg, turn?: number, find?: string) => {
     const id = await one(arg);
-    if (id) ReaderPanel.open(d, id, turn);
+    if (id) ReaderPanel.open(d, id, typeof turn === 'number' ? turn : undefined, typeof find === 'string' && find ? find : undefined);
   });
   reg('chattrail.loadMore', (n: Extract<Node, { type: 'more' }>) => d.tree.loadMore(n));
   reg('chattrail.refresh', () => d.reindex());
@@ -331,6 +333,7 @@ export function registerCommands(d: Deps): void {
   });
   reg('chattrail.clearFilters', () => {
     d.tree.containsIds = undefined;
+    d.searchPanel.reset();
     d.tree.setQuery('');
   });
   reg('chattrail.groupBy', async (g?: GroupBy) => {
@@ -359,7 +362,12 @@ export function registerCommands(d: Deps): void {
   });
 
   // ---------- search (FR-SRH-001..005) ----------
-  reg('chattrail.search', () => openSearch(d));
+  // B3: search lives in the sidebar panel; the command-bar QuickPick stays available as "Quick Search"
+  reg('chattrail.search', async (text?: string) => {
+    if (typeof text === 'string') d.searchPanel.setText(text);
+    await d.searchPanel.focus();
+  });
+  reg('chattrail.quickSearch', () => openSearch(d));
   reg('chattrail.searchAnnotations', async () => {
     const items = [...d.meta.all().values()].flatMap((m) => [
       ...m.annotations.map((a) => ({ label: `📝 ${a.text}`, description: d.meta.get(m.sessionId).customTitle ?? d.store.title(m.sessionId), id: m.sessionId, turn: a.turnIndex })),

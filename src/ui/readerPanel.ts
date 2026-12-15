@@ -46,11 +46,11 @@ export class ReaderPanel {
   private static panels = new Map<string, ReaderPanel>();
   private disposables: vscode.Disposable[] = [];
 
-  static open(deps: ReaderDeps, sessionId: string, focusTurn?: number): void {
+  static open(deps: ReaderDeps, sessionId: string, focusTurn?: number, find?: string): void {
     const existing = ReaderPanel.panels.get(sessionId);
     if (existing) {
       existing.panel.reveal();
-      if (focusTurn !== undefined) void existing.panel.webview.postMessage({ type: 'focus', turnIndex: focusTurn });
+      if (focusTurn !== undefined) void existing.panel.webview.postMessage({ type: 'focus', turnIndex: focusTurn, find });
       return;
     }
     const row = deps.store.get(sessionId) ?? deps.repo.getRow(sessionId);
@@ -63,14 +63,14 @@ export class ReaderPanel {
       retainContextWhenHidden: false,
       localResourceRoots: [vscode.Uri.joinPath(deps.ctx.extensionUri, 'dist', 'webview')], // FR-RDR-013
     });
-    ReaderPanel.panels.set(sessionId, new ReaderPanel(deps, panel, sessionId, focusTurn));
+    ReaderPanel.panels.set(sessionId, new ReaderPanel(deps, panel, sessionId, focusTurn, find));
   }
 
   static refreshAll(ids?: string[]): void {
     for (const [id, p] of ReaderPanel.panels) if (!ids || ids.includes(id)) p.postInit(false);
   }
 
-  private constructor(private readonly d: ReaderDeps, readonly panel: vscode.WebviewPanel, private readonly sessionId: string, private focusTurn?: number) {
+  private constructor(private readonly d: ReaderDeps, readonly panel: vscode.WebviewPanel, private readonly sessionId: string, private focusTurn?: number, private find?: string) {
     panel.webview.html = this.html();
     panel.onDidDispose(() => this.dispose(), null, this.disposables);
     panel.webview.onDidReceiveMessage((raw) => this.onMessage(raw), null, this.disposables);
@@ -135,6 +135,7 @@ export class ReaderPanel {
       parent,
       total,
       focusTurn: this.focusTurn,
+      find: first ? this.find : undefined,
     });
     if (first) {
       const from = this.focusTurn !== undefined ? 0 : 0;

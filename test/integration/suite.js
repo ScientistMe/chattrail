@@ -31,7 +31,7 @@ exports.run = async function run() {
   console.log('[it] activated in', Date.now() - t0, 'ms');
   assert.strictEqual(api.apiVersion, 1);
   assert.ok(api._test, 'test hook exposed (CHATTRAIL_TEST=1)');
-  const { tree, view, meta, store } = api._test;
+  const { tree, view, meta, store, searchPanel } = api._test;
 
   // ---- tree helpers: what the user sees ----
   const item = (n) => tree.getTreeItem(n);
@@ -67,6 +67,8 @@ exports.run = async function run() {
       console.log('[it] ✗', name, '\n', e && e.stack ? e.stack : e);
     }
     // reset view state between steps
+    searchPanel.reset();
+    searchPanel['apply']({ ...searchPanel.current, sort: 'updated', desc: true, group: 'date' }, false);
     tree.containsIds = undefined;
     tree.setQuery('');
     tree.setGroupBy('date');
@@ -341,6 +343,90 @@ exports.run = async function run() {
     db.prepare('UPDATE metadata SET json = ?, updated_at = ? WHERE session_id = ?').run(JSON.stringify(m), new Date().toISOString(), A);
     db.close();
     await waitFor(() => meta.get(A).tags.includes('fromotherwindow'), 'sync from DB', 6000);
+  });
+
+  // ---- sidebar search & filter panel (B2/B3/B4) ----
+  const sessionNodes = () => {
+    const out = [];
+    const walk = (n, depth) => {
+      for (const c of tree.getChildren(n)) {
+        if (c.type === 'session') out.push(c);
+        else if (c.type !== 'hit' && depth < 6) walk(c, depth + 1);
+      }
+    };
+    walk(undefined, 0);
+    return out;
+  };
+  await step('search panel view is contributed and focusable', async () => {
+    const views = ext.packageJSON.contributes.views.chattrail.map((v) => v.id);
+    assert.deepStrictEqual(views, ['chattrail.searchPanel', 'chattrail.sessions']);
+    await exec('chattrail.search');
+  });
+  await step('live search: partial word filters the list and nests matching lines', () => {
+    searchPanel.setText('backo');
+    const ids = allTreeIds();
+    assert.ok(ids.has(A), 'session with "backoff" shown');
+    assert.ok(ids.size < store.all().length, `sessions without matches hidden (${ids.size}/${store.all().length})`);
+    const node = sessionNodes().find((n) => n.row.id === A);
+    const it = item(node);
+    assert.strictEqual(it.collapsibleState, vscode.TreeItemCollapsibleState.Expanded, 'expanded to show matches');
+    assert.ok(/match/.test(String(it.description)), 'match count in description: ' + it.description);
+    const hits = kids(node);
+    assert.ok(hits.length > 0 && hits.every((h) => h.type === 'hit'), 'children are matching lines');
+    const hi = item(hits[0]);
+    assert.ok(hi.label.highlights.length > 0, 'matched word highlighted');
+    assert.ok(/backoff/i.test(hi.label.label), hi.label.label);
+    assert.deepStrictEqual(hi.command.arguments.slice(0, 1), [A]);
+    assert.strictEqual(hi.command.arguments[2], 'backo');
+  });
+  await step('search looks in every workspace even when the list is scoped', async () => {
+    await vscode.workspace.getConfiguration('chattrail').update('scope', 'workspace', vscode.ConfigurationTarget.Global);
+    await waitFor(() => !allTreeIds().has(A), 'scoped');
+    searchPanel.setText('backoff');
+    assert.ok(allTreeIds().has(A), 'hit from another workspace visible');
+    searchPanel.setText('');
+    await vscode.workspace.getConfiguration('chattrail').update('scope', 'all', vscode.ConfigurationTarget.Global);
+    await waitFor(() => allTreeIds().has(A), 'unscoped');
+  });
+  await step('search with no match empties the list; clearing restores it', () => {
+    searchPanel.setText('zzzqqqnotthere');
+    assert.strictEqual(allTreeIds().size, 0);
+    searchPanel.setText('');
+    assert.strictEqual(allTreeIds().size, store.all().length);
+  });
+  await step('clicking a matching line opens the reader at that turn', async () => {
+    searchPanel.setText('backoff');
+    const hit = kids(sessionNodes().find((n) => n.row.id === A))[0];
+    const cmd = item(hit).command;
+    await exec(cmd.command, ...cmd.arguments);
+    await waitFor(() => {
+      const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      return tab && tab.input && tab.input.viewType && tab.input.viewType.includes('chattrail.reader');
+    }, 'reader tab', 5000);
+    await exec('workbench.action.closeActiveEditor');
+  });
+  await step('filters panel: source + favorites compose with search', () => {
+    searchPanel['apply']({ ...searchPanel.current, source: 'codex' }, false);
+    assert.deepStrictEqual(new Set(allTreeIds()), new Set(codexIds));
+    searchPanel['apply']({ ...searchPanel.current, source: '', fav: true }, false);
+    assert.deepStrictEqual([...allTreeIds()], [], 'no favorites at this point');
+  });
+  const isSorted = (vals, desc) => vals.every((v, i) => i === 0 || (desc ? vals[i - 1] >= v : vals[i - 1] <= v));
+  await step('sort: last modified / created, ascending and descending (B4)', () => {
+    for (const [sort, field] of [['updated', 'updatedAt'], ['created', 'createdAt']]) {
+      for (const desc of [true, false]) {
+        searchPanel['apply']({ ...searchPanel.current, sort, desc, group: 'none' }, false);
+        const vals = roots().filter((n) => n.type === 'session').map((n) => n.row[field]);
+        assert.ok(vals.length === store.all().length, 'flat list');
+        assert.ok(isSorted(vals, desc), `${sort} ${desc ? 'desc' : 'asc'}: ${vals.join(', ')}`);
+      }
+    }
+  });
+  await step('sort by date keeps date groups in the same direction', () => {
+    searchPanel['apply']({ ...searchPanel.current, sort: 'updated', desc: false, group: 'date' }, false);
+    const groups = roots().filter((n) => n.type === 'group').map(label);
+    const order = ['Older', 'This month', 'This week', 'Yesterday', 'Today'].filter((g) => groups.includes(g));
+    assert.deepStrictEqual(groups.filter((g) => order.includes(g)), order, groups.join(', '));
   });
 
   // ---- live indexing of a new file ----

@@ -187,3 +187,24 @@ export function isEmptyQuery(q: ParsedQuery): boolean {
     q.min === undefined && q.max === undefined
   );
 }
+
+/** Structured part of the panel state as query operators (shared syntax, FR-SES-023). */
+export interface PanelFilters {
+  source: string;
+  status: string;
+  period: string; // any | today | 7d | 30d | 90d | 365d
+  fav: boolean;
+}
+export function panelQuery(s: PanelFilters, now = new Date()): string {
+  const parts: string[] = [];
+  if (s.source) parts.push(`source:${s.source}`);
+  if (s.status) parts.push(`status:${s.status}`);
+  if (s.fav) parts.push('is:fav');
+  if (s.period !== 'any') {
+    const days = s.period === 'today' ? 0 : Number(s.period.slice(0, -1));
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    parts.push(`after:${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+  }
+  return parts.join(' ');
+}

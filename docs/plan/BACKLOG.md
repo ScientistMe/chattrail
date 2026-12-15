@@ -2,6 +2,13 @@
 
 Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · ❓ serve input utente
 
+## ✅ Feedback utente 2026-12-15 (v0.1.1)
+- ✅ B1 · Icona activity bar invisibile → era disegnata solo a tratti (stroke) e VS Code la usa come maschera: rifatta a forme piene (fumetto + scia di punti). Prima il file mancava proprio (`vault.svg`)
+- ✅ B2 · La ricerca non trova sessioni. Diagnosi sui dati reali (copia del DB): il motore FTS trova tutto; ma (a) il filtro dell'albero cercava solo titolo/descrizione/riassunto, non i messaggi; (b) la ricerca QuickPick partiva limitata al workspace corrente → risolto dal pannello B3: cerca in titoli + messaggi, in tutti i workspace, con match per prefisso mentre scrivi ("market" → "marketplace")
+- ✅ B3 · Pannello di ricerca e filtri **dentro la sidebar** (non la QuickPick in alto): filtro live mentre scrivo, le sessioni senza riscontri spariscono, quelle con riscontri mostrano un sotto-albero con le righe trovate → vista webview "Cerca e filtra" sopra Sessioni: ricerca live, righe evidenziate, clic = apre il lettore su quel messaggio con la parola evidenziata; filtri sorgente/stato/periodo/preferiti/tutti i workspace. La QuickPick resta come "Ricerca rapida"
+- ✅ B4 · Ordinamento nel pannello: ultima modifica (default), creazione, titolo, lunghezza, ultima ripresa, workspace + ↑/↓; i gruppi per data seguono la data e la direzione scelte
+- ✅ Verificato: 29 unit test, 40 passi di integrazione, controllo visivo su istanza VS Code con dati sintetici
+
 ## Fase 0 — Fondamenta
 - ✅ Scaffolding repo, package.json (generato da `scripts/gen-manifest.py`), esbuild, tsconfig strict
 - ✅ Logger strutturato + output channel (NFR-MNT-003)
@@ -52,7 +59,7 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ Fix emerso dalla CI Windows: i percorsi workspace mantengono il proprio formato (POSIX/win32) su ogni OS
 - ✅ **v0.1.0 pubblicata sul VS Code Marketplace** (2026-12-12) — https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail
 - ✅ **v0.1.0 pubblicata su Open VSX** (2026-12-12, namespace `danieleciattaglia` creato; primo token invalido, rigenerato) — in attesa di comparire pubblicamente (controlli Open VSX) · GitHub Release v0.1.0 con VSIX
-- ⏳ v0.1.1: include fix icona activity bar (la 0.1.0 pubblicata ha l'icona vuota)
+- ⏳ v0.1.1 pronta (B1–B4): pubblicazione in attesa di conferma utente
 - ✅ Workflow release ripetibile (`--skip-duplicate`, workflow_dispatch) · fix icona activity bar (`media/chattrail.svg`)
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
 

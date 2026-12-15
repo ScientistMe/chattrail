@@ -41,9 +41,11 @@ export class SearchService {
     });
   }
 
-  search(query: string, opts: { limit?: number; scopeWorkspaces?: string[]; role?: 'user' | 'assistant' } = {}): SearchResponse {
+  search(query: string, opts: { limit?: number; scopeWorkspaces?: string[]; role?: 'user' | 'assistant'; prefix?: boolean } = {}): SearchResponse {
     const limit = opts.limit ?? 200;
     const q = parseQuery(query);
+    // search-as-you-type: "market" must already find "marketplace"
+    if (opts.prefix) for (const term of q.terms) if (!term.phrase) term.prefix = true;
     const role = opts.role ?? q.role;
     const rows = this.candidateRows(q, opts.scopeWorkspaces);
     const allowed = new Set(rows.map((r) => r.id));

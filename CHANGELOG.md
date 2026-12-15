@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-15
+- New **Search & Filter** panel in the sidebar: results appear while you type (partial words too), sessions without matches disappear and matching lines are nested under each session; click a line to open the session at that message with the word highlighted. Searches titles and messages in every workspace.
+- Sort by last modified, created, title, length, last resumed or workspace, ascending or descending; date groups follow the chosen order.
+- Filters: source, status, period, favorites only, all workspaces.
+- Fixed: the activity bar icon was blank.
+- The command-bar search is still available as "Quick Search".
+
 ## 0.1.0 — 2026-12-12 (preview)
 - Sources: Claude Code, Codex, Copilot Chat (json + jsonl), Continue, Cline / Roo / Kilo (unverified).
 - Sessions view: grouping, multi-key sorting, paging, quick filter with operators, smart folders, drag and drop, pinned group.

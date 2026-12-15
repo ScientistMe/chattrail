@@ -127,3 +127,19 @@ export function debounce<T extends unknown[]>(fn: (...a: T) => void, ms: number)
     h = setTimeout(() => fn(...a), ms);
   };
 }
+
+/** Turn an FTS snippet with «…» markers into a single-line label + highlight ranges. */
+export function snippetLabel(snippet: string): { text: string; highlights: [number, number][] } {
+  const flat = snippet.replace(/\s+/g, ' ').trim();
+  const highlights: [number, number][] = [];
+  let text = '';
+  let open = -1;
+  for (const ch of flat) {
+    if (ch === '«') open = text.length;
+    else if (ch === '»') {
+      if (open >= 0 && text.length > open) highlights.push([open, text.length]);
+      open = -1;
+    } else text += ch;
+  }
+  return { text, highlights };
+}

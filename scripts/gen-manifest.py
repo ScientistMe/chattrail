@@ -6,6 +6,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 # id, icon, en, it
 CMDS = [
  ("chattrail.search","$(search)","Search…","Cerca…"),
+ ("chattrail.quickSearch","$(search)","Quick Search (Command Bar)…","Ricerca rapida (barra comandi)…"),
  ("chattrail.searchAnnotations",None,"Search Annotations","Cerca nelle annotazioni"),
  ("chattrail.goToFavorite","$(star-full)","Go to Favorite…","Vai a preferito…"),
  ("chattrail.quickFilter","$(filter)","Filter Sessions…","Filtra sessioni…"),
@@ -130,21 +131,21 @@ item_ctx = [
 ]
 V = "view == chattrail.sessions"
 title = [
- ("chattrail.search","navigation@1",V), ("chattrail.quickFilter","navigation@2",V), ("chattrail.clearFilters","navigation@3",V+" && chattrail.filtered"),
- ("chattrail.groupBy","navigation@4",V), ("chattrail.createFolder","navigation@5",V), ("chattrail.toggleScope","navigation@6",V),
- ("chattrail.configureSort","1_view@1",V), ("chattrail.refresh","1_view@2",V), ("chattrail.filterContains","1_view@3",V), ("chattrail.saveSmartFolder","1_view@4",V),
+ ("chattrail.search","navigation@1",V), ("chattrail.clearFilters","navigation@3",V+" && chattrail.filtered"),
+ ("chattrail.createFolder","navigation@5",V), ("chattrail.toggleScope","navigation@6",V),
+ ("chattrail.configureSort","1_view@1",V), ("chattrail.groupBy","1_view@0",V), ("chattrail.quickFilter","1_view@5",V), ("chattrail.quickSearch","1_view@6",V), ("chattrail.refresh","1_view@2",V), ("chattrail.filterContains","1_view@3",V), ("chattrail.saveSmartFolder","1_view@4",V),
  ("chattrail.manageTags","2_org@1",V), ("chattrail.goToFavorite","2_org@2",V), ("chattrail.searchAnnotations","2_org@3",V),
  ("chattrail.exportMetadata","3_data@1",V), ("chattrail.importMetadata","3_data@2",V), ("chattrail.archiveStats","3_data@3",V),
  ("chattrail.detectSources","4_maint@1",V), ("chattrail.rebuildIndex","4_maint@2",V), ("chattrail.showOutput","4_maint@3",V),
 ]
-en.update({"view.container":"ChatTrail","view.sessions":"Sessions","welcome.empty":"No AI sessions found yet.\n[Detect Sources](command:chattrail.detectSources)\n[Open Settings](command:workbench.action.openSettings?%5B%22chattrail.sources%22%5D)",
+en.update({"view.container":"ChatTrail","view.sessions":"Sessions","view.search":"Search & Filter","welcome.empty":"No AI sessions found yet.\n[Detect Sources](command:chattrail.detectSources)\n[Open Settings](command:workbench.action.openSettings?%5B%22chattrail.sources%22%5D)",
   "walk.title":"Get started with ChatTrail","walk.desc":"Find, organize and resume every AI chat.",
   "walk.s1":"Your sessions","walk.s1d":"ChatTrail indexes Claude Code, Codex, Copilot Chat, Continue and Cline sessions automatically.\n[Show sessions](command:chattrail.sessions.focus)",
   "walk.s2":"Tag and organize","walk.s2d":"Add tags, folders, favorites and notes.\n[Manage tags](command:chattrail.manageTags)",
   "walk.s3":"Resume anywhere","walk.s3d":"Reopen a session in its own tool, or continue it in another assistant with a Context Pack.\n[Resume a session](command:chattrail.resume)",
   "walk.s4":"Search everything","walk.s4d":"Full-text search across all tools and projects.\n[Search](command:chattrail.search)",
   "ext.desc":"Find, organize and resume every AI chat across all your assistants: Claude Code, Codex, Copilot, Continue, Cline. Search, tag, resume anywhere."})
-it.update({"view.container":"ChatTrail","view.sessions":"Sessioni","welcome.empty":"Nessuna sessione AI trovata.\n[Rileva sorgenti](command:chattrail.detectSources)\n[Apri impostazioni](command:workbench.action.openSettings?%5B%22chattrail.sources%22%5D)",
+it.update({"view.container":"ChatTrail","view.sessions":"Sessioni","view.search":"Cerca e filtra","welcome.empty":"Nessuna sessione AI trovata.\n[Rileva sorgenti](command:chattrail.detectSources)\n[Apri impostazioni](command:workbench.action.openSettings?%5B%22chattrail.sources%22%5D)",
   "walk.title":"Inizia con ChatTrail","walk.desc":"Trova, organizza e riprendi ogni chat AI.",
   "walk.s1":"Le tue sessioni","walk.s1d":"ChatTrail indicizza automaticamente le sessioni di Claude Code, Codex, Copilot Chat, Continue e Cline.\n[Mostra sessioni](command:chattrail.sessions.focus)",
   "walk.s2":"Tagga e organizza","walk.s2d":"Aggiungi tag, cartelle, preferiti e note.\n[Gestisci tag](command:chattrail.manageTags)",
@@ -166,7 +167,7 @@ pkg = {
  "extensionKind":["ui","workspace"],
  "contributes":{
   "viewsContainers":{"activitybar":[{"id":"chattrail","title":"%view.container%","icon":"media/chattrail.svg"}]},
-  "views":{"chattrail":[{"id":"chattrail.sessions","name":"%view.sessions%","icon":"media/chattrail.svg","contextualTitle":"ChatTrail"}]},
+  "views":{"chattrail":[{"type":"webview","id":"chattrail.searchPanel","name":"%view.search%","contextualTitle":"ChatTrail","initialSize":150},{"id":"chattrail.sessions","name":"%view.sessions%","icon":"media/chattrail.svg","contextualTitle":"ChatTrail","initialSize":600}]},
   "viewsWelcome":[{"view":"chattrail.sessions","contents":"%welcome.empty%"}],
   "commands":commands,
   "menus":{

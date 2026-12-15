@@ -1,5 +1,6 @@
 {
   "cmd.search": "Cerca…",
+  "cmd.quickSearch": "Ricerca rapida (barra comandi)…",
   "cmd.searchAnnotations": "Cerca nelle annotazioni",
   "cmd.goToFavorite": "Vai a preferito…",
   "cmd.quickFilter": "Filtra sessioni…",
@@ -93,6 +94,7 @@
   "cfg.srcpath.kilo": "Sovrascrivi il percorso dati di Kilo Code.",
   "view.container": "ChatTrail",
   "view.sessions": "Sessioni",
+  "view.search": "Cerca e filtra",
   "welcome.empty": "Nessuna sessione AI trovata.\n[Rileva sorgenti](command:chattrail.detectSources)\n[Apri impostazioni](command:workbench.action.openSettings?%5B%22chattrail.sources%22%5D)",
   "walk.title": "Inizia con ChatTrail",
   "walk.desc": "Trova, organizza e riprendi ogni chat AI.",
