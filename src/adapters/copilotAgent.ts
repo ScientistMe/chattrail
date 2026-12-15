@@ -57,10 +57,16 @@ export function parseFlatYaml(text: string): Record<string, string> {
   return out;
 }
 
+/** The most frequent ids (at most 8), without the session's own id. */
+function topRefs(refs: Record<string, number>, own: string): Record<string, number> | undefined {
+  const top = Object.entries(refs).filter(([id]) => id !== own.toLowerCase()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return top.length ? Object.fromEntries(top) : undefined;
+}
+
 export class CopilotAgentAdapter implements SourceAdapter {
   readonly id = 'copilot-agent' as const;
   readonly displayName = 'Copilot CLI';
-  readonly version = '3'; // 2: VS Code prompts carry parentAgentTaskId · 3: block-scalar names (`name: |-`)
+  readonly version = '4'; // 4: VS Code chat ids referenced by prompts (title lookup) · 2: VS Code prompts carry parentAgentTaskId · 3: block-scalar names (`name: |-`)
 
   candidates(o: AdapterOptions): string[] {
     return [o.pathOverride ? o.pathOverride : path.join(home(), '.copilot', 'session-state')];
@@ -130,6 +136,10 @@ export class CopilotAgentAdapter implements SourceAdapter {
     const userMainOnly = users.some((e) => !e.agentId);
     const answerMainOnly = answers.some((e) => !e.agentId && !e.data?.parentToolCallId);
     let parentSession: string | undefined;
+    // ids VS Code gives the chat show up in what it sends to the agent (injected context, attachment paths): count them
+    // per prompt, to find this session's title in VS Code's chat index (verified on real data, VS Code 1.147)
+    const hostRefs: Record<string, number> = {};
+    const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
     for (const e of events) {
       if (!e || typeof e !== 'object' || typeof e.type !== 'string') continue;
@@ -164,6 +174,10 @@ export class CopilotAgentAdapter implements SourceAdapter {
             break;
           }
           if (!parentSession && typeof d.source === 'string' && d.source.startsWith('agent-')) parentSession = d.source.slice('agent-'.length);
+          {
+            const blob = [typeof d.transformedContent === 'string' ? d.transformedContent : '', ...(Array.isArray(d.attachments) ? d.attachments.map((a: any) => (typeof a?.path === 'string' ? a.path : '')) : [])].join('\n');
+            for (const id of new Set((blob.match(UUID) ?? []).map((x) => x.toLowerCase()))) hostRefs[id] = (hostRefs[id] ?? 0) + 1;
+          }
           const text = typeof d.content === 'string' ? d.content : '';
           if (!text.trim()) {
             seen.emptyUser++;
@@ -261,6 +275,7 @@ export class CopilotAgentAdapter implements SourceAdapter {
       },
       flags: { isCompacted: compacted, isInterrupted: interrupted, isArchivedOnly: false, hasWarnings: warnings.length > 0, promptsOnly: false },
       parent: parentSession && parentSession !== sid ? { sessionId: `copilot-agent:${parentSession}` } : undefined,
+      hostRefs: topRefs(hostRefs, sid),
     };
     return { sessions: [s], logEvents: [], warnings };
   }

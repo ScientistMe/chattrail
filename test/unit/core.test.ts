@@ -626,38 +626,71 @@ describe('indexer leadership across windows', () => {
 });
 
 describe('titles VS Code gives to agent-host chats', () => {
-  const ID = 'aaaaaaaa-1111-2222-3333-444444444444';
-  /** synthetic VS Code <User> folder with one workspace state DB holding chat.ChatSessionStore.index */
-  async function userDir(title: string) {
+  const A = 'copilot-agent:aaaaaaaa-1111-2222-3333-444444444444';
+  const B = 'copilot-agent:bbbbbbbb-5555-6666-7777-888888888888';
+  const VS = 'c0de0000-0000-4000-8000-000000000001'; // VS Code's own id for session A, mentioned in its prompts
+  const VS_B = 'feed0000-0000-4000-8000-000000000002'; // VS Code's id for B: only the creation time links them
+  /** synthetic VS Code <User> folder: one workspace state DB with the chat index and the agent sessions cache */
+  async function userDir(titleA: string) {
     const u = tmp();
     const ws = path.join(u, 'workspaceStorage', 'abc123');
     fs.mkdirSync(ws, { recursive: true });
-    const db = await openDatabase(path.join(ws, 'state.vscdb'));
-    db.exec('CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)');
-    const put = (t: string) => db.prepare('INSERT INTO ItemTable (key, value) VALUES (?, ?)').run('chat.ChatSessionStore.index', JSON.stringify({
-      version: 1,
-      entries: {
-        [`agent-host-copilotcli:/${ID}`]: { sessionId: ID, title: t, lastMessageDate: 1765000000000 },
-        'local-chat-1': { title: 'not an agent-host chat' },
-      },
-    }));
-    put(title);
-    db.close();
-    return { u, setTitle: async (t: string) => { const d = await openDatabase(path.join(ws, 'state.vscdb')); d.prepare('INSERT INTO ItemTable (key, value) VALUES (?, ?)').run('chat.ChatSessionStore.index', JSON.stringify({ entries: { [`agent-host-copilotcli:/${ID}`]: { title: t } } })); d.close(); } };
+    const write = async (t: string) => {
+      const db = await openDatabase(path.join(ws, 'state.vscdb'));
+      db.exec('CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)');
+      const put = (k: string, v: unknown) => db.prepare('INSERT INTO ItemTable (key, value) VALUES (?, ?)').run(k, JSON.stringify(v));
+      put('chat.ChatSessionStore.index', {
+        version: 1,
+        entries: {
+          [`agent-host-copilotcli:/${VS}`]: { sessionId: `agent-host-copilotcli:/${VS}`, title: t, timing: { created: Date.parse('2026-12-14T07:00:00Z') } },
+          [`agent-host-copilotcli:/untitled-${VS_B}`]: { title: 'a draft' },
+          'local-chat-1': { title: 'not an agent-host chat' },
+        },
+      });
+      put('agentSessions.model.cache', [
+        { providerType: 'agent-host-copilotcli', resource: `agent-host-copilotcli:/${VS_B}`, label: 'Regression test for rounding', timing: { created: Date.parse('2026-12-14T09:05:02Z') } },
+        { providerType: 'agent-host-copilotcli', resource: 'agent-host-copilotcli:/0ddba11a-0000-4000-8000-000000000009', label: 'Some older chat', timing: { created: Date.parse('2026-11-01T10:00:00Z') } },
+      ]);
+      db.close();
+    };
+    await write(titleA);
+    return { u, ws, write };
   }
 
-  it('parses chat.ChatSessionStore.index entries of agent-host chats only', async () => {
-    const { titlesFromIndex } = await import('../../src/adapters/vscodeChatTitles');
-    const m = titlesFromIndex(JSON.stringify({ entries: { [`agent-host-copilotcli:/${ID}`]: { title: 'Cart rounding fix\nsecond line' }, x: { title: 'other' } } }));
-    expect([...m]).toEqual([[`copilot-agent:${ID}`, { title: 'Cart rounding fix second line', at: 0 }]]);
-    expect(titlesFromIndex('not json').size).toBe(0);
+  it('reads agent-host chats from the index and the cache, skipping drafts and other schemes', async () => {
+    const { hostChatsFrom } = await import('../../src/adapters/vscodeChatTitles');
+    const m = hostChatsFrom(
+      JSON.stringify({ entries: { [`agent-host-copilotcli:/${VS}`]: { title: 'Cart rounding\nsecond line', timing: { created: 5 } }, [`agent-host-copilotcli:/untitled-${VS_B}`]: { title: 'draft' }, x: { title: 'other' } } }),
+      JSON.stringify([{ resource: `agent-host-copilotcli:/${VS}`, label: 'cache label' }, { resource: `agent-host-copilotcli:/${VS_B}`, label: 'From cache' }]),
+    );
+    expect(m.get(VS)).toEqual({ title: 'Cart rounding second line', created: 5, fromIndex: true });
+    expect(m.get(VS_B)?.title).toBe('From cache');
+    expect(m.size).toBe(2);
+    expect(hostChatsFrom('not json', undefined).size).toBe(0);
+  });
+
+  it('matches by the id the prompts mention, then by creation time; ambiguity gives no title', async () => {
+    const { matchHostTitles } = await import('../../src/adapters/vscodeChatTitles');
+    const chats = new Map([
+      ['v1', { title: 'One', created: 1_000_000, fromIndex: true }],
+      ['v2', { title: 'Two', created: 2_000_000, fromIndex: true }],
+      ['v3', { title: 'Three', created: 3_000_000, fromIndex: false }],
+      ['v4', { title: 'Four', created: 3_002_000, fromIndex: false }],
+    ]);
+    const m = matchHostTitles([
+      { id: 'a', createdAt: new Date(9e9).toISOString(), hostRefs: { v1: 3, zz: 9 } }, // unknown ids are ignored
+      { id: 'b', createdAt: new Date(2_001_000).toISOString() }, // by time
+      { id: 'c', createdAt: new Date(3_001_000).toISOString() }, // two chats that close: no guess
+      { id: 'd', createdAt: new Date(9e9).toISOString(), hostRefs: { v2: 1, v1: 1 } }, // tie: no guess
+    ], chats);
+    expect([...m]).toEqual([['a', 'One'], ['b', 'Two']]);
   });
 
   it('indexes Copilot CLI sessions with the VS Code title, follows renames, keeps the first prompt', async () => {
     const db = await openDatabase(':memory:');
     migrate(db);
     const repo = new Repository(db);
-    const { u, setTitle } = await userDir('Cart total rounding');
+    const { u, ws, write } = await userDir('Cart total rounding');
     const idx = new Indexer(repo, new AdapterRegistry(), () => ({
       enabled: (id) => id === 'copilot-agent',
       options: () => ({ pathOverride: path.join(FX, 'copilot-agent', 'session-state'), maxLineLengthChars: 1e6 }),
@@ -665,17 +698,18 @@ describe('titles VS Code gives to agent-host chats', () => {
       chatTitleDirs: [u],
     }), path.join(tmp(), 'archive'));
     await idx.runFull();
-    const row = repo.getRow(`copilot-agent:${ID}`)!;
-    expect(row.title).toBe('Cart total rounding');
-    expect(row.firstPrompt).toBeTruthy();
+    expect(repo.getRow(A)!.title).toBe('Cart total rounding'); // via the id in its prompts
+    expect(repo.getRow(A)!.hostRefs).toEqual({ [VS]: 2, '0ddba11a-0000-4000-8000-000000000009': 1 });
+    expect(repo.getRow(B)!.title).toBe('Regression test for rounding'); // via creation time (cache label)
+    expect(repo.getRow(A)!.firstPrompt).toMatch(/^The cart total is off by one cent/);
     const changed: string[] = [];
     idx.on('sessionIndexed', (id: string) => changed.push(id));
-    await setTitle('Renamed in VS Code');
+    await write('Renamed in VS Code');
     await idx.refreshToolTitles(true);
-    expect(repo.getRow(`copilot-agent:${ID}`)!.title).toBe('Renamed in VS Code');
-    expect(changed).toEqual([`copilot-agent:${ID}`]);
-    // the source DB is untouched: only a temp copy is opened
-    expect(fs.readdirSync(path.join(u, 'workspaceStorage', 'abc123')).filter((f) => f.startsWith('state.vscdb'))).toEqual(['state.vscdb']);
+    expect(repo.getRow(A)!.title).toBe('Renamed in VS Code');
+    expect(changed).toEqual([A]);
+    // VS Code's database is never written: only a temp copy is opened
+    expect(fs.readdirSync(ws).filter((f) => f.startsWith('state.vscdb'))).toEqual(['state.vscdb']);
   });
 
   it('shows the prompt opening next to the title only when they differ', async () => {

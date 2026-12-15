@@ -128,7 +128,8 @@ Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunt
 - ✅ `VsCodeChatTitles` (vscode-free): copia temporanea dei DB, lettura in sola lettura, cache per mtime/size (+ `-wal`), refresh ogni pass completo e max ogni 30 s dopo un reindex; l'indexer applica il titolo al parse e aggiorna le righe già indicizzate (`Repository.setTitle`)
 - ✅ Colonna `first_prompt` (migrazione 2 con backfill dai turni); riga sessione = titolo + "— inizio chat" nella description (attenuata), solo se diverso dal titolo; anche nel tooltip. Il grassetto nelle label degli alberi non esiste: gli highlights sembrano match di ricerca, scartati dopo la prova
 - ✅ Test unitari (state.vscdb sintetico, rinomina, regole titolo/inizio, migrazione) · demo con titoli `ai-title` · GIF ri-registrate
-- ❓ Da verificare sul PC dell'utente (Linux, Copilot CLI) dopo il rilascio
+- ❌→✅ 0.2.2 non mostrava i titoli: l'id di VS Code (`agent-host-copilotcli:/<id>`) NON è l'id della sessione Copilot CLI (0/104 uguali, probe 3). Collegamento: id di VS Code citato in `user.message.transformedContent`/allegati (adapter `hostRefs`, colonna `host_refs`, migrazione 3, adapter v4) poi ora di creazione ±5 s se univoca; titoli anche da `agentSessions.model.cache`. Test con id diversi come nella realtà
+- ⏳ Verifica sul PC utente con `scripts/probe-copilot-titles4.mjs` (stesso algoritmo, solo conteggi) prima della 0.2.3
 - ✅ Tooltip sessione copriva le righe sotto: posizione/opacità degli hover non sono controllabili dalle estensioni (li posiziona VS Code). Tooltip compatto di default (titolo, inizio chat, tool · progetto · data · tag) + setting `chattrail.sessions.tooltip` = compact/full/off
 
 ## Fasi successive (dopo v0.1)

@@ -61,6 +61,8 @@ export interface NormalizedSession {
   flags: SessionFlags;
   summary?: string; // summary from tool (e.g. compaction)
   parent?: { sessionId: string; fromTurn?: string };
+  /** ids the host app uses for this chat, seen in what it sent to the agent, with counts (VS Code title lookup) */
+  hostRefs?: Record<string, number>;
 }
 
 /** Lightweight row (no turns) used by tree / lists. */

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fixed: Copilot CLI sessions still showed the first prompt instead of the VS Code title. VS Code uses its own id for these chats, not the Copilot CLI one; ChatTrail now links them through the id VS Code passes to the agent with each prompt, or by creation time when that is unambiguous, and also reads the titles from VS Code's agent sessions list.
+
 ## 0.2.2 — 2026-12-15
 Verified on: VS Code 1.147 with the Copilot CLI agent host (title locations found with a locations-only probe on a user machine).
 

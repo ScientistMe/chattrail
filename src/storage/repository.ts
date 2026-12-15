@@ -39,6 +39,7 @@ function rowToSession(r: Row): SessionRow {
     flags: intToFlags(Number(r.flags ?? 0)),
     summary: s(r.summary),
     firstPrompt: s(r.first_prompt),
+    hostRefs: r.host_refs ? (JSON.parse(String(r.host_refs)) as Record<string, number>) : undefined,
     parent: r.parent_session_id ? { sessionId: String(r.parent_session_id), fromTurn: s(r.parent_turn) } : undefined,
   };
 }
@@ -71,15 +72,15 @@ export class Repository {
       db.prepare(
         `INSERT OR REPLACE INTO sessions (id, source, source_session_id, source_file, title, created_at, updated_at,
           workspace_path, workspace_name, git_branch, git_commit, models, prompt_count, response_count,
-          tokens_in, tokens_out, tokens_estimated, file_size, flags, summary, parent_session_id, parent_turn, indexed_at, first_prompt)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          tokens_in, tokens_out, tokens_estimated, file_size, flags, summary, parent_session_id, parent_turn, indexed_at, first_prompt, host_refs)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).run(
         sess.id, sess.source, sess.sourceSessionId, sess.sourceFile, sess.title, sess.createdAt, sess.updatedAt,
         sess.workspace?.path ?? null, sess.workspace?.name ?? null, sess.git?.branch ?? null, sess.git?.commit ?? null,
         JSON.stringify(sess.models), sess.stats.promptCount, sess.stats.responseCount,
         sess.stats.tokensIn ?? null, sess.stats.tokensOut ?? null, sess.stats.tokensEstimated ? 1 : 0,
         sess.stats.fileSizeBytes, flagsToInt(sess.flags), sess.summary ?? null,
-        sess.parent?.sessionId ?? null, sess.parent?.fromTurn ?? null, new Date().toISOString(), firstPromptOf(sess),
+        sess.parent?.sessionId ?? null, sess.parent?.fromTurn ?? null, new Date().toISOString(), firstPromptOf(sess), sess.hostRefs ? JSON.stringify(sess.hostRefs) : null,
       );
       const ins = db.prepare(
         'INSERT INTO turns (session_id, idx, label, role, ts, model, text, parts, source_turn_id) VALUES (?,?,?,?,?,?,?,?,?)',

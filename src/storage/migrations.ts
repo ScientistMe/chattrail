@@ -60,6 +60,13 @@ UPDATE sessions SET first_prompt = (
 `);
     },
   },
+  {
+    // ids the host app (VS Code) uses for an agent chat, to find its title
+    version: 3,
+    up(db) {
+      db.exec('ALTER TABLE sessions ADD COLUMN host_refs TEXT;');
+    },
+  },
 ];
 
 export const LATEST_SCHEMA = MIGRATIONS[MIGRATIONS.length - 1]!.version;

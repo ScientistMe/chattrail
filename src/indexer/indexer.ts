@@ -9,7 +9,7 @@ import * as zlib from 'node:zlib';
 import type { AdapterOptions, DiscoveredFile, SourceAdapter } from '../adapters/adapter';
 import { statFile } from '../adapters/adapter';
 import type { AdapterRegistry } from '../adapters/registry';
-import { VsCodeChatTitles } from '../adapters/vscodeChatTitles';
+import { matchHostTitles, VsCodeChatTitles } from '../adapters/vscodeChatTitles';
 import { Logger } from '../core/logger';
 import { yieldNow } from '../core/util';
 import type { Repository } from '../storage/repository';
@@ -129,6 +129,7 @@ export class Indexer extends EventEmitter {
         await this.handleDeleted(seen);
         await this.restoreArchivedOnly();
         if (cfg.archiveEnabled) await this.compressArchive(); // 0.1.x copies were uncompressed
+        if (work.some((w) => w.a.id === 'copilot-agent')) await this.refreshToolTitles(true);
       }
       this.progress = { done: work.length, total: work.length };
       this.emit('progress', this.progress);
@@ -164,14 +165,17 @@ export class Indexer extends EventEmitter {
     await this.refreshToolTitles();
   }
 
-  /** Applies the titles VS Code gives to chats (FR-SES: the title the user sees in the tool) to indexed rows. */
+  /** Applies the titles VS Code gives to agent-host chats (the title the user sees there) to indexed Copilot CLI rows. */
   async refreshToolTitles(force = false): Promise<void> {
     if (!force && Date.now() - this.titlesReadAt < TITLES_REFRESH_MS) return;
     this.titlesReadAt = Date.now();
     try {
-      this.toolTitles = await this.chatTitles.read();
+      const chats = await this.chatTitles.read();
+      const rows = this.repo.listRows().filter((r) => r.source === 'copilot-agent');
+      this.toolTitles = chats.size ? matchHostTitles(rows, chats) : new Map();
+      log.info('vscode chat titles', { chats: chats.size, sessions: rows.length, matched: this.toolTitles.size });
     } catch (e) {
-      log.debug('chat titles not readable', { error: (e as Error).message });
+      log.warn('chat titles not readable', { error: (e as Error).message });
       return;
     }
     for (const [id, title] of this.toolTitles) {
