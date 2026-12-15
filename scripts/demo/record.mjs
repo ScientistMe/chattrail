@@ -29,6 +29,7 @@ fs.writeFileSync(path.join(userDir, 'User', 'settings.json'), JSON.stringify({
   'chattrail.sources.roo.enabled': false,
   'chattrail.sources.kilo.enabled': false,
   'chattrail.sharedDataDir': path.join(tmp, 'store'),
+  'chattrail.llm.model': 'none', // demo: local summary, no model/consent prompts
   'security.workspace.trust.enabled': false,
   'workbench.startupEditor': 'none',
   'workbench.colorTheme': 'Default Dark Modern',

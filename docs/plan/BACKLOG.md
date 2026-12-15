@@ -117,6 +117,8 @@ Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunt
 - ✅ C6 · Archivio più leggero: copie gzip, senza rumore (hook, payload `model.*`) per Copilot CLI; migrazione delle copie esistenti; ripristino da `.gz`; copia non più sincrona né a ogni modifica
 - ❓ Percorso AI reale (`vscode.lm.sendRequest`) non provato su questo Mac: nessun modello installato (niente Copilot); provato con modello finto nei test unitari e senza AI nei test di integrazione
 - ✅ C7 · Test unitari (modello finto: blocchi, retry JSON, redazione, fallback; archivio gz) + integrazione (comandi, reader, condivisione) · CHANGELOG · README
+- ✅ C8 · Scheda Marketplace: GIF `media/demo/compact.gif` (scena demo `compact`, demo senza AI con `chattrail.llm.model: none`), sezione README "🖱️ Right-click a session" con tutte le 25 azioni del menu contestuale + menu cartella, riga nella tabella funzioni
+- ❓ Menu contestuale nativo non registrabile in GIF senza pilotare mouse/tastiera reali: documentato con tabella
 
 ## Fasi successive (dopo v0.1)
 - ⏳ Fase 6 LLM (vscode.lm, Ollama) · Fase 7 librerie prompt/codice, Agent Activity, storico per file (status bar/CodeLens) · Fase 8 analytics · Fase 9 export HTML/Obsidian/Notion, Combine · Fase 10 MCP/@chattrail/REST · Fase 11 Cursor/Windsurf/Aider/Gemini/… · Fase 12 KB/sync

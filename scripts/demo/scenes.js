@@ -132,9 +132,24 @@ exports.run = async function run() {
       mark('resume.end');
       await resetAll();
     },
+    async compact() {
+      // reader without summary -> ✨ Compact -> summary box on top -> Share context menu
+      await exec('chattrail.openSession', ids.rate);
+      await sleep(1500);
+      mark('compact.start');
+      await sleep(1800);
+      await exec('chattrail.compactSession', ids.rate);
+      await sleep(4200);
+      void exec('chattrail.shareSummary', ids.rate);
+      await sleep(3200);
+      await exec('workbench.action.closeQuickOpen');
+      await sleep(400);
+      mark('compact.end');
+      await resetAll();
+    },
   };
   for (const [name, fn] of Object.entries(scenes)) if (!ONLY.length || ONLY.includes(name)) await fn();
   // cleanup metadata so a re-run starts clean
-  for (const id of Object.values(ids)) if (id) meta.update(id, (m) => Object.assign(m, { favorite: false, tags: [], folderIds: [], status: 'open' }));
+  for (const id of Object.values(ids)) if (id) meta.update(id, (m) => Object.assign(m, { favorite: false, tags: [], folderIds: [], status: 'open', compact: undefined }));
   mark('done');
 };

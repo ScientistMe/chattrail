@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Docs: every action of the session right-click menu (and the folder menu) is now described on the Marketplace page, grouped by Resume, Open, Mark, Organize, AI, Export and Archive.
+- Docs: animated demo of Compact Session and Share Context.
+
 ## 0.2.0 — 2026-12-15
 Verified on: VS Code 1.147 with the Copilot CLI agent host (real data, counts-only diagnostics), VS Code 1.130, Claude Code 2.1.345.
 

@@ -26,6 +26,8 @@ It runs locally, makes no network calls, and **never modifies your AI tools' fil
 | ↕️ **Sort & filter** | Last modified, created, title, length… ascending or descending; filter by tool, status, period |
 | 📖 **Reader** | Rendered Markdown, code you can copy or insert, diffs in the native diff editor, find in session |
 | ▶️ **Resume anywhere** | Reopen in the same tool, in its CLI, or continue in another assistant with a Context Pack |
+| ✨ **Compact** | Turn a huge session into a short briefing (with AI or fully local), continue from it or share it |
+| 🖱️ **Right-click menu** | 25 actions on every session: [see them all](#️-right-click-a-session-everything-it-can-do) |
 | 🗄️ **Archive** | A local copy of every session, so chats survive when a tool cleans up its history |
 | 🔒 **Private** | Read-only, offline, no telemetry; secrets are redacted from Context Packs |
 
@@ -126,6 +128,40 @@ Long agent sessions grow to thousands of messages and tens of megabytes. **Compa
 - **Continue from summary**: start a new chat, in the same tool or another, carrying the summary and the last messages instead of the whole history.
 - **Share context**: copy or save the summary or a full Context Pack for a colleague or another AI chat, always redacted.
 - The summary is shown at the top of the reader, is **searchable**, and is marked *outdated* when the session goes on. It is stored by ChatTrail: the tools' own files are never changed.
+
+![Compact Session: the summary appears at the top of the reader, then Share context offers copy, Context Pack, save or open](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/compact.gif)
+
+## 🖱️ Right-click a session: everything it can do
+
+Most of ChatTrail lives in the context menu of a session. Select several sessions (`Ctrl/Cmd`/`Shift`+click) and most actions apply to all of them at once. Two buttons are always visible on the row: **▶ Resume** and **☆ Favorite**.
+
+| | Action | What it does |
+|---|---|---|
+| **▶️ Resume** | **Resume Session** | Continues the chat the best available way: native in its extension, its CLI, or a new chat with a Context Pack (`Ctrl/Cmd+Alt+R`). |
+| | **Resume With…** | Lists every target for this session (same tool, CLI, Copilot Chat, Claude Code, Codex, Continue, Cline, Gemini CLI, Aider) and lets you choose. |
+| | **Resume From Turn…** | Pick a message; the new chat starts with the context up to that point. Useful to retry from before things went wrong. |
+| | **Copy Resume Command** | Copies `claude --resume <id>`, `codex resume <id>` or `copilot --resume <id>` to paste into any terminal. Shown for sessions with a CLI. |
+| **📖 Open** | **Open Session…** | Opens the conversation in the reader. |
+| | **Show Source File** | Reveals the tool's original session file in Finder / Explorer. |
+| **⭐ Mark** | **Toggle Favorite** | Adds it to *Favorites*, at the top of the sidebar. |
+| | **Toggle Pin** | Keeps it on top of its group, whatever the sort order. |
+| | **Set Status…** | *Open*, *Resolved* or *Revisit*: track which chats still need work, and filter by status. |
+| | **Color Label…** | A colored marker (red, orange, yellow, green, blue, purple, pink, gray) to spot sessions at a glance. |
+| **🗂️ Organize** | **Add Tag… / Remove Tag…** | Free tags, with suggestions from the ones you already use; group or filter the list by tag. |
+| | **Move to Folder…** | Puts it in a folder (nested folders like `Clients/ACME` are created for you). A session can live in several folders. |
+| | **Link to Session…** | Connects two related sessions, with an optional note; links show in the reader both ways. |
+| | **Edit Description** | A Markdown note on the session: what it was about, what's left. It is searchable. |
+| | **Rename / Reset Title** | Gives it a title that makes sense to you; *Reset Title* goes back to the tool's title. |
+| **✨ AI** | **Compact Session (Summary)** | Builds the short briefing described [above](#-compact-a-session) and shows it in the reader. |
+| | **Continue from Summary…** | Starts a new chat, in any tool, with the summary and the last messages instead of the whole history. |
+| | **Share Context…** | Copies or saves the summary or a full Context Pack for a colleague or another AI, with secrets masked. |
+| **📤 Export** | **Export to Markdown** | The whole conversation as a Markdown document (several sessions: one document). |
+| | **Copy Context Pack** | Copies the redacted briefing to paste into any AI chat, inside or outside VS Code. |
+| | **Resume Together…** | Merges several sessions (multi-selection or a folder, up to 30) into one Context Pack and starts a chat with it. |
+| **🗄️ Archive** | **Delete Archived Copy** | Removes ChatTrail's local backup of the session, after confirmation. The tool's own file is not touched. |
+| | **Hide Session** | Hides it from the list without deleting anything; search `is:hidden` to find it again. |
+
+**On a folder**: *Create Folder* (subfolders too), *Rename Folder*, *Folder Color and Icon…*, *Delete Folder* (sessions are only unlinked, never deleted), *Resume Together…* to continue all its sessions at once, and *Export Folder to Markdown*.
 
 ## 🗄️ Archive and multi-window
 
