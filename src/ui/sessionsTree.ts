@@ -412,7 +412,8 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     const desc = [r.workspace?.name, shortDateTime(r.updatedAt), t('{0} msg', msgs), bytes(r.stats.fileSizeBytes)].filter(Boolean).join(' · ');
     it.description = (opening ? `— ${opening} · ` : '') + (nHits ? t('{0} matches', nHits) + ' · ' : '') + desc + (r.flags.isArchivedOnly ? ` · ${t('archived')}` : '') + (m.tags.length ? '  ' + m.tags.map((x) => `#${x}`).join(' ') : '');
     it.iconPath = new vscode.ThemeIcon(SOURCE_ICONS[r.source] ?? 'comment-discussion', m.color ? new vscode.ThemeColor(COLOR_THEME[m.color] ?? m.color) : undefined);
-    it.tooltip = this.tooltip(r, m);
+    // VS Code places hover cards itself (no side placement, no opacity): keep the default one small (setting)
+    if (config.sessionTooltip !== 'off') it.tooltip = this.tooltip(r, m, config.sessionTooltip === 'full');
     const opts = this.resume.options(r as never);
     const ctx = ['session', `src=${r.source}`];
     if (opts.some((o) => o.strategy === 'native' && o.available)) ctx.push('native');
@@ -426,9 +427,15 @@ export class SessionsTree implements vscode.TreeDataProvider<Node>, vscode.TreeD
     return it;
   }
 
-  private tooltip(r: SessionRow, m: SessionMetadata): vscode.MarkdownString {
+  private tooltip(r: SessionRow, m: SessionMetadata, full: boolean): vscode.MarkdownString {
     const md = new vscode.MarkdownString(undefined, true);
     md.appendMarkdown(`**${esc(m.customTitle ?? r.title)}**\n\n`);
+    if (!full) {
+      const opening = promptOpening(m.customTitle ?? r.title, r.firstPrompt, 140);
+      if (opening) md.appendMarkdown(`${esc(opening)}\n\n`);
+      md.appendMarkdown(esc([sourceLabel(r.source), r.workspace?.name, relative(r.updatedAt), m.tags.map((x) => '#' + x).join(' ')].filter(Boolean).join(' · ')));
+      return md;
+    }
     if (m.description) md.appendMarkdown(`${esc(m.description)}\n\n`);
     if (r.summary) md.appendMarkdown(`_${esc(r.summary.slice(0, 300))}_\n\n`);
     const opening = promptOpening(m.customTitle ?? r.title, r.firstPrompt, 300);

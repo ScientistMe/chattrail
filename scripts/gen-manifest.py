@@ -70,6 +70,7 @@ SETTINGS = [
  ("enabled","boolean",True,"Master switch.","Interruttore generale.",None),
  ("scope","string","workspace","`workspace` shows sessions of the open folders, `all` shows every session.","`workspace` mostra le sessioni delle cartelle aperte, `all` tutte.",["workspace","all"]),
  ("maxLineLengthChars","number",1000000,"Lines longer than this are replaced by a placeholder.","Le righe più lunghe vengono sostituite da un segnaposto.",None),
+ ("sessions.tooltip","string","compact","Hover card on a session: `compact` (title, how the chat began, tool, project, date), `full` (also model, branch, tags, folders, resume options) or `off`. VS Code decides where hover cards appear; a smaller card covers fewer rows.","Scheda al passaggio del mouse su una sessione: `compact` (titolo, inizio chat, tool, progetto, data), `full` (anche modello, branch, tag, cartelle, modi di ripresa) o `off`. La posizione la decide VS Code; una scheda più piccola copre meno righe.",["compact","full","off"]),
  ("maxSessions","number",0,"Maximum sessions shown (0 = unlimited).","Numero massimo di sessioni mostrate (0 = illimitato).",None),
  ("oldestSessionDate","string","","Hide sessions older than this date (YYYY-MM-DD).","Nascondi sessioni più vecchie di questa data (AAAA-MM-GG).",None),
  ("sessionRetentionDays","number",0,"Hide (never delete) sessions older than N days (0 = off).","Nascondi (senza cancellare) sessioni più vecchie di N giorni (0 = off).",None),

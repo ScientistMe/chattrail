@@ -206,6 +206,7 @@ All commands are in the Command Palette under **ChatTrail:**.
 | `chattrail.archive.enabled` / `.maxAgeDays` / `.maxSizeMB` | `true` / `0` / `0` | Local archive and its limits |
 | `chattrail.sharedDataDir` | `""` | Share the library between VS Code, Cursor and Windsurf |
 | `chattrail.sessions.doubleClickAction` | `reader` | Double-click opens the reader, or resumes |
+| `chattrail.sessions.tooltip` | `compact` | Hover card on a session: `compact`, `full` or `off` |
 
 ## Requirements
 

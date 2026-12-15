@@ -60,6 +60,7 @@
   "cfg.enabled": "Interruttore generale.",
   "cfg.scope": "`workspace` mostra le sessioni delle cartelle aperte, `all` tutte.",
   "cfg.maxLineLengthChars": "Le righe più lunghe vengono sostituite da un segnaposto.",
+  "cfg.sessions.tooltip": "Scheda al passaggio del mouse su una sessione: `compact` (titolo, inizio chat, tool, progetto, data), `full` (anche modello, branch, tag, cartelle, modi di ripresa) o `off`. La posizione la decide VS Code; una scheda più piccola copre meno righe.",
   "cfg.maxSessions": "Numero massimo di sessioni mostrate (0 = illimitato).",
   "cfg.oldestSessionDate": "Nascondi sessioni più vecchie di questa data (AAAA-MM-GG).",
   "cfg.sessionRetentionDays": "Nascondi (senza cancellare) sessioni più vecchie di N giorni (0 = off).",

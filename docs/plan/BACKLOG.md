@@ -128,6 +128,7 @@ Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunt
 - ✅ Colonna `first_prompt` (migrazione 2 con backfill dai turni); riga sessione = titolo + "— inizio chat" nella description (attenuata), solo se diverso dal titolo; anche nel tooltip. Il grassetto nelle label degli alberi non esiste: gli highlights sembrano match di ricerca, scartati dopo la prova
 - ✅ Test unitari (state.vscdb sintetico, rinomina, regole titolo/inizio, migrazione) · demo con titoli `ai-title` · GIF ri-registrate
 - ❓ Da verificare sul PC dell'utente (Linux, Copilot CLI) dopo il rilascio
+- ✅ Tooltip sessione copriva le righe sotto: posizione/opacità degli hover non sono controllabili dalle estensioni (li posiziona VS Code). Tooltip compatto di default (titolo, inizio chat, tool · progetto · data · tag) + setting `chattrail.sessions.tooltip` = compact/full/off
 
 ## Fasi successive (dopo v0.1)
 - ⏳ Fase 6 LLM (vscode.lm, Ollama) · Fase 7 librerie prompt/codice, Agent Activity, storico per file (status bar/CodeLens) · Fase 8 analytics · Fase 9 export HTML/Obsidian/Notion, Combine · Fase 10 MCP/@chattrail/REST · Fase 11 Cursor/Windsurf/Aider/Gemini/… · Fase 12 KB/sync

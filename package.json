@@ -786,6 +786,16 @@
           "default": 1000000,
           "markdownDescription": "%cfg.maxLineLengthChars%"
         },
+        "chattrail.sessions.tooltip": {
+          "type": "string",
+          "default": "compact",
+          "markdownDescription": "%cfg.sessions.tooltip%",
+          "enum": [
+            "compact",
+            "full",
+            "off"
+          ]
+        },
         "chattrail.maxSessions": {
           "type": "number",
           "default": 0,

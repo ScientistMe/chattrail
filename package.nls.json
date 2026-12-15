@@ -60,6 +60,7 @@
   "cfg.enabled": "Master switch.",
   "cfg.scope": "`workspace` shows sessions of the open folders, `all` shows every session.",
   "cfg.maxLineLengthChars": "Lines longer than this are replaced by a placeholder.",
+  "cfg.sessions.tooltip": "Hover card on a session: `compact` (title, how the chat began, tool, project, date), `full` (also model, branch, tags, folders, resume options) or `off`. VS Code decides where hover cards appear; a smaller card covers fewer rows.",
   "cfg.maxSessions": "Maximum sessions shown (0 = unlimited).",
   "cfg.oldestSessionDate": "Hide sessions older than this date (YYYY-MM-DD).",
   "cfg.sessionRetentionDays": "Hide (never delete) sessions older than N days (0 = off).",

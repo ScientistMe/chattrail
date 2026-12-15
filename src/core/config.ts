@@ -17,6 +17,7 @@ export const config = {
   sourcePath(id: string): string { return c().get(`sources.${id}.path`, ''); },
   get maxLineLengthChars(): number { return c().get('maxLineLengthChars', 1_000_000); },
   get maxSessions(): number { return c().get('maxSessions', 0); },
+  get sessionTooltip(): 'compact' | 'full' | 'off' { return c().get('sessions.tooltip', 'compact'); },
   get oldestSessionDate(): string { return c().get('oldestSessionDate', ''); },
   get sessionRetentionDays(): number { return c().get('sessionRetentionDays', 0); },
   get pageSize(): number { return c().get('sessions.pageSize', 200); },
