@@ -51,7 +51,7 @@ export class Indexer extends EventEmitter {
   private abort: AbortController | undefined;
   private breakers = new Map<string, Breaker>();
   progress: IndexProgress = { done: 0, total: 0 };
-  stats = new Map<string, { files: number; sessions: number; errors: number; lastError?: string; failedFiles?: string[] }>();
+  stats = new Map<string, { files: number; sessions: number; errors: number; lastError?: string; failedFiles?: string[]; unrecognized?: number; lastUnrecognized?: string }>();
 
   constructor(
     private readonly repo: Repository,
@@ -162,6 +162,12 @@ export class Indexer extends EventEmitter {
         if (this.cfg().archiveEnabled) this.archive(a.id, s.id, f.path);
       }
       for (const w of res.warnings.slice(0, 20)) log.debug('parse warning', w);
+      if (!res.sessions.length && f.size > 4096) {
+        // a sizeable file that yields nothing is how a format change shows up: make it visible, never silent
+        st.unrecognized = (st.unrecognized ?? 0) + 1;
+        st.lastUnrecognized = res.warnings.at(-1)?.message;
+        log.info('no session recognized', { adapter: a.id, file: f.path, size: f.size, reason: st.lastUnrecognized });
+      }
       this.repo.setParseState({ sourceKey: f.sourceKey, mtime: f.mtimeMs, size: f.size, adapterVersion: a.version, sessionIds: ids });
       br.success();
     } catch (e) {

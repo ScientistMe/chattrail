@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.1.2 — 2026-12-15
+- Fixed: long GitHub Copilot Chat sessions were missing. VS Code stores each chat as a log that it compacts into one line holding the whole conversation; lines over 1,000,000 characters were skipped, so those chats were dropped without any error. They are now read in full, and existing files are re-read once after the update.
+- A sizeable session file from which no messages can be recognized is now logged and counted in "Detect Sources", instead of being ignored silently.
 - Claude Code sessions are now also read from `~/.config/claude` (XDG location) and from `$CLAUDE_CONFIG_DIR` together with `~/.claude`; Codex from both `$CODEX_HOME` and `~/.codex`. Before, only one folder was read, so sessions written to another one were missing.
 - "Detect Sources (Diagnostics)" now lists every folder looked at (found or not) with file counts and the newest file date, the indexed sessions and their latest activity per tool, and what the Sessions view hides (other workspaces, search, filters, limits).
 - Fixed: when several of the most recent session files could not be read, older sessions were skipped for the rest of the indexing pass, so the list could start at a recent date. The full scan now reads every file; unreadable files are reported once ("Show details" opens the ChatTrail log with the file names).

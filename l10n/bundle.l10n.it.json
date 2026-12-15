@@ -270,5 +270,6 @@
   "not found": "non trovata",
   "Indexed sessions: {0}, most recent activity {1}": "Sessioni indicizzate: {0}, attività più recente {1}",
   "Unreadable files in the last pass: {0} ({1})": "File illeggibili nell'ultima scansione: {0} ({1})",
-  "If a folder you use is missing, set it in the setting \"chattrail.sources.<tool>.path\".": "Se manca una cartella che usi, impostala in \"chattrail.sources.<tool>.path\"."
+  "If a folder you use is missing, set it in the setting \"chattrail.sources.<tool>.path\".": "Se manca una cartella che usi, impostala in \"chattrail.sources.<tool>.path\".",
+  "Files with no recognizable messages: {0} ({1})": "File senza messaggi riconoscibili: {0} ({1})"
 }

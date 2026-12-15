@@ -49,7 +49,7 @@ export function replayOperationLog(ops: any[]): any {
 export class CopilotAdapter implements SourceAdapter {
   readonly id = 'copilot' as const;
   readonly displayName = 'Copilot Chat';
-  readonly version = '1';
+  readonly version = '2'; // 2: no line cap on the operation log (long sessions were dropped)
 
   private storages(o: AdapterOptions): string[] {
     if (o.pathOverride) return existingDirs([o.pathOverride]);
@@ -81,7 +81,9 @@ export class CopilotAdapter implements SourceAdapter {
     const warnings: ParseWarning[] = [];
     let state: any;
     if (file.path.endsWith('.jsonl')) {
-      state = replayOperationLog(await readJsonl(file.path, o.maxLineLengthChars, (w) => warnings.push(w)));
+      // No line cap here: VS Code compacts the log into one `kind:0` line holding the whole session, which for a long
+      // agent chat is easily over 1M chars. Replacing it with a placeholder dropped the session silently.
+      state = replayOperationLog(await readJsonl(file.path, Number.MAX_SAFE_INTEGER, (w) => warnings.push(w)));
     } else {
       try {
         state = JSON.parse(await fs.promises.readFile(file.path, 'utf8'));
@@ -135,7 +137,11 @@ export class CopilotAdapter implements SourceAdapter {
     const turns = labelTurns(drafts);
     const prompts = turns.filter((t) => t.role === 'user');
     const created = toIso(state?.creationDate) ?? turns[0]?.timestamp;
-    if (prompts.length === 0 || !created) return { sessions: [], logEvents: [], warnings };
+    if (prompts.length === 0 || !created) {
+      // empty chat panes are normal (tiny files); a sizeable file with nothing recognized means a format change
+      if (file.size > 4096) warnings.push({ file: file.path, message: `no messages recognized (requests: ${requests.length}, keys: ${Object.keys(state ?? {}).slice(0, 12).join(',')})` });
+      return { sessions: [], logEvents: [], warnings };
+    }
     const sid = String(state.sessionId ?? path.basename(file.path).replace(/\.jsonl?$/, ''));
     const fp = prompts[0]!.parts.find((x) => x.kind === 'text');
     const text = turns.map((t) => t.parts.map((x) => ('text' in x ? x.text : '')).join(' ')).join(' ');

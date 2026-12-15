@@ -472,6 +472,7 @@ export function registerCommands(d: Deps): void {
         }
         const st = d.indexer.stats.get(a.id);
         out.push(`- ${t('Indexed sessions: {0}, most recent activity {1}', indexed.length, newestIdx.slice(0, 10) || '—')}`);
+        if (st?.unrecognized) out.push(`- ${t('Files with no recognizable messages: {0} ({1})', st.unrecognized, st.lastUnrecognized ?? '')}`);
         if (st?.errors) out.push(`- ${t('Unreadable files in the last pass: {0} ({1})', st.errors, st.lastError ?? '')}`);
         out.push('');
       }

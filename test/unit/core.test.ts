@@ -395,3 +395,31 @@ describe('source folders', () => {
     }
   });
 });
+
+describe('copilot operation log', () => {
+  it('a compacted log whose snapshot line is over the line cap still yields the session', async () => {
+    const { CopilotAdapter } = await import('../../src/adapters/copilot');
+    const dir = path.join(tmp(), 'chatSessions');
+    fs.mkdirSync(dir, { recursive: true });
+    const ts = Date.UTC(2026, 11, 14, 10);
+    const state = {
+      version: 3, sessionId: 'big', creationDate: ts,
+      requests: [{ requestId: 'r1', timestamp: ts, message: { text: 'refactor the retry loop' }, response: [{ value: 'step '.repeat(300_000) }] }],
+    };
+    const file = path.join(dir, 'big.jsonl');
+    fs.writeFileSync(file, JSON.stringify({ kind: 0, v: state }) + '\n' + JSON.stringify({ kind: 1, k: ['customTitle'], v: 'Retry loop' }) + '\n');
+    const a = new CopilotAdapter();
+    const st = fs.statSync(file);
+    const res = await a.parse({ path: file, mtimeMs: st.mtimeMs, size: st.size, sourceKey: file }, { maxLineLengthChars: 1_000_000 });
+    expect(st.size).toBeGreaterThan(1_000_000);
+    expect(res.sessions).toHaveLength(1);
+    expect(res.sessions[0]!.title).toBe('Retry loop');
+    // a sizeable file with nothing recognizable is reported, not silently dropped
+    const odd = path.join(dir, 'odd.jsonl');
+    fs.writeFileSync(odd, JSON.stringify({ kind: 0, v: { version: 9, turns: [{ text: 'x'.repeat(5000) }] } }) + '\n');
+    const so = fs.statSync(odd);
+    const r2 = await a.parse({ path: odd, mtimeMs: so.mtimeMs, size: so.size, sourceKey: odd }, { maxLineLengthChars: 1_000_000 });
+    expect(r2.sessions).toHaveLength(0);
+    expect(r2.warnings.at(-1)?.message).toMatch(/no messages recognized .*keys: version,turns/);
+  });
+});
