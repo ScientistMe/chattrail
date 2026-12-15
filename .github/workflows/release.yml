@@ -39,5 +39,7 @@ jobs:
       - name: Publish to Open VSX
         if: ${{ env.OVSX_PAT != '' }}
         run: npx ovsx publish "chattrail-$TAG.vsix" --skip-duplicate
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release-notes.mjs "$TAG" > release-notes.md
       - uses: softprops/action-gh-release@v2
-        with: { tag_name: '${{ env.TAG }}', files: 'chattrail-*.vsix', generate_release_notes: true }
+        with: { tag_name: '${{ env.TAG }}', files: 'chattrail-*.vsix', body_path: release-notes.md, generate_release_notes: true }
