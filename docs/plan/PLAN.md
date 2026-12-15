@@ -21,7 +21,7 @@ Riferimento: [requisiti](../../Requirements/requisiti-estensione-ai-sessions.md)
 | 3 Organizzazione | tag, cartelle annidate, preferiti, pin, stato, descrizione, bookmark, annotazioni, link, turni nascosti, export/import metadati | ✅ |
 | 4 Ricerca | FTS5 BM25 + operatori + regex; (4b) semantica | ✅ / 4b rimandata |
 | 5 Resume | ricette dichiarative, native/CLI Claude+Codex, Copilot new chat, clipboard, Context Pack euristico con budget e redazione, resume da turno, multi-sessione | ✅ (verifica manuale con i tool reali: vedi checklist in RELEASE.md) |
-| 6 (parziale) | Compattazione sessioni con `vscode.lm` + fallback euristico, continua dal riassunto, condivisione, archivio gzip | ✅ (v0.2.0, da rilasciare) |
+| 6 (parziale) | Compattazione sessioni con `vscode.lm` + fallback euristico, continua dal riassunto, condivisione, archivio gzip | ✅ (v0.2.0) |
 | 6–12 | resto LLM (titoli, tag, classificazione), librerie, analytics, export avanzati, MCP/REST/@chattrail, altri adapter, KB/sync | ⏳ dopo la v0.1 |
 
 ## Scope della prima release (v0.1.0 "preview")

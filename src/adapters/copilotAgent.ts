@@ -20,22 +20,39 @@ type Draft = Omit<Turn, 'index' | 'label'>;
 const SHELL_TOOLS = new Set(['bash', 'powershell', 'shell', 'run_in_terminal']);
 const OUTPUT_CAP = 4000;
 
-/** Flat `key: value` YAML (the format of workspace.yaml); nested or multi-line values are ignored. */
+/**
+ * Top-level `key: value` YAML, as written in workspace.yaml: plain, "double" or 'single' quoted scalars (also spanning
+ * several lines) and block scalars (`|`, `|-`, `>`, `>-` … followed by indented lines). Nested maps are ignored.
+ * Verified on real data: long or multi-line session names are written as `name: |-` + indented lines.
+ */
 export function parseFlatYaml(text: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const line of text.split(/\r?\n/)) {
-    const m = /^([A-Za-z_][\w-]*):[ \t]*(.*)$/.exec(line);
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$/.exec(lines[i]!);
     if (!m) continue;
-    let v = m[2]!.trim();
-    if (v.startsWith('"') && v.endsWith('"') && v.length >= 2) {
+    const key = m[1]!;
+    let v = (m[2] ?? '').trim();
+    if (/^[|>][-+]?\d?$/.test(v)) {
+      // block scalar: the indented lines that follow
+      const block: string[] = [];
+      while (i + 1 < lines.length && (/^\s+\S/.test(lines[i + 1]!) || (lines[i + 1]!.trim() === '' && /^\s/.test(lines[i + 2] ?? '')))) block.push(lines[++i]!);
+      const indent = Math.min(...block.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)![0].length));
+      const body = block.map((l) => l.slice(Number.isFinite(indent) ? indent : 0));
+      v = (v.startsWith('>') ? body.join(' ').replace(/ {2,}/g, ' ') : body.join('\n')).trim();
+    } else if (v.startsWith('"')) {
+      // double-quoted, possibly continued on the next lines (YAML folds the line breaks into spaces)
+      while (!/[^\\]"\s*$|^"\s*"$/.test(v) && i + 1 < lines.length && /^\s/.test(lines[i + 1]!)) v += ' ' + lines[++i]!.trim();
       try {
-        v = JSON.parse(v);
+        v = JSON.parse(v.replace(/\\\n/g, ''));
       } catch {
-        v = v.slice(1, -1);
+        v = v.replace(/^"|"$/g, '');
       }
-    } else if (v.startsWith("'") && v.endsWith("'") && v.length >= 2) v = v.slice(1, -1).replace(/''/g, "'");
-    if (v === '' || v === '~' || v === 'null' || v === '|' || v === '>') continue;
-    out[m[1]!] = v;
+    } else if (v.startsWith("'")) {
+      while (!/'\s*$/.test(v.slice(1)) && i + 1 < lines.length && /^\s/.test(lines[i + 1]!)) v += ' ' + lines[++i]!.trim();
+      v = v.replace(/^'|'$/g, '').replace(/''/g, "'");
+    } else if (v === '~' || v === 'null') v = '';
+    if (v !== '') out[key] = v;
   }
   return out;
 }
@@ -43,7 +60,7 @@ export function parseFlatYaml(text: string): Record<string, string> {
 export class CopilotAgentAdapter implements SourceAdapter {
   readonly id = 'copilot-agent' as const;
   readonly displayName = 'Copilot CLI';
-  readonly version = '2'; // 2: VS Code prompts carry parentAgentTaskId; only in-session sub-agents are skipped
+  readonly version = '3'; // 2: VS Code prompts carry parentAgentTaskId · 3: block-scalar names (`name: |-`)
 
   candidates(o: AdapterOptions): string[] {
     return [o.pathOverride ? o.pathOverride : path.join(home(), '.copilot', 'session-state')];
@@ -226,7 +243,8 @@ export class CopilotAgentAdapter implements SourceAdapter {
       source: 'copilot-agent',
       sourceSessionId: sid,
       sourceFile: file.path,
-      title: ws.name || (fp && fp.kind === 'text' ? firstLine(fp.text) : sid),
+      // the name is often a copy of the whole first prompt (newlines included): keep one short line, like other sources
+      title: (ws.name && firstLine(ws.name)) || (fp && fp.kind === 'text' ? firstLine(fp.text) : sid),
       createdAt: created,
       updatedAt: last ?? toIso(ws.updated_at) ?? created,
       workspace: normalizeWorkspace(cwd),

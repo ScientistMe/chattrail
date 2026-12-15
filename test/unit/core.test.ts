@@ -462,9 +462,33 @@ describe('copilot agent host (copilot-agent)', () => {
     expect(d.parent).toEqual({ sessionId: 'copilot-agent:aaaaaaaa-1111-2222-3333-444444444444' });
   });
 
-  it('parseFlatYaml reads quoted and plain values', async () => {
+  it('parseFlatYaml reads plain, quoted, multi-line quoted and block-scalar values (real workspace.yaml shapes)', async () => {
     const { parseFlatYaml } = await import('../../src/adapters/copilotAgent');
-    expect(parseFlatYaml('name: "Fix \\"quotes\\""\ncwd: /a b\nempty:\nsingle: \'it\'\'s\'\n  nested: x')).toEqual({ name: 'Fix "quotes"', cwd: '/a b', single: "it's" });
+    const y = [
+      'id: abc',
+      'cwd: /a b',
+      'empty:',
+      'name: |-',
+      '  come PO ti chiedo di creare una user story',
+      '',
+      '  Fino ad oggi: regole',
+      'summary_count: 0',
+      'q: "Fix \\"quotes\\" and',
+      '  continue here"',
+      "single: 'it''s'",
+      'folded: >-',
+      '  one',
+      '  two',
+      'nested:',
+      '  child: x',
+      'updated_at: 2026-12-14T09:20:00.000Z',
+    ].join('\n');
+    expect(parseFlatYaml(y)).toEqual({
+      id: 'abc', cwd: '/a b',
+      name: 'come PO ti chiedo di creare una user story\n\nFino ad oggi: regole',
+      summary_count: '0', q: 'Fix "quotes" and continue here', single: "it's", folded: 'one two',
+      updated_at: '2026-12-14T09:20:00.000Z',
+    });
   });
 });
 

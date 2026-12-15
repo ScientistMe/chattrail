@@ -72,6 +72,7 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 - ✅ **v0.1.0 pubblicata su Open VSX** (2026-12-12, namespace `danieleciattaglia` creato; primo token invalido, rigenerato) — in attesa di comparire pubblicamente (controlli Open VSX) · GitHub Release v0.1.0 con VSIX
 - ✅ v0.1.1 pubblicata (B1–B4 + scheda Marketplace)
 - ✅ Note delle GitHub Release generate dal CHANGELOG (`scripts/release-notes.mjs` nel workflow); v0.1.0–v0.1.2 aggiornate. Marketplace/Open VSX mostrano CHANGELOG.md dal VSIX
+- ✅ v0.2.0 rilasciata (2026-12-15): fix Copilot CLI (prompt VS Code, titoli), leader multi-finestra con versione, compattazione/condivisione, archivio gzip
 - ✅ v0.1.2 rilasciata (2026-12-15): adapter Copilot CLI/agent, chat Copilot lunghe, cartelle Claude/Codex, diagnostica, breaker
 - ✅ Workflow release ripetibile (`--skip-duplicate`, workflow_dispatch) · fix icona activity bar (`media/chattrail.svg`)
 - ✅ v0.1.0 installata in locale per la prova (2026-12-11)
@@ -102,6 +103,8 @@ Legenda: ✅ fatto · 🔄 in corso · ⏳ da fare · ⏸ rimandato (motivo) · 
 Diagnosi con prompt eseguito sul PC utente (solo conteggi): `smoke` del repo → copilot-agent 82 file, solo 14 sessioni; nei 68 scartati il 100% dei `user.message` ha `parentAgentTaskId`. L'indice dell'utente: `session-state` mai scansionato, file Copilot tutti ancora `adapter v1` ⇒ l'indicizzatore 0.1.2 non è mai partito.
 - ✅ Adapter `copilot-agent` v2: `parentAgentTaskId` è su ogni prompt di VS Code → escludo solo eventi con `agentId` di primo livello (sub-agent interni) se esiste un thread principale; sessioni con `source: agent-<id>` indicizzate e collegate come figlie (reader: "Derivata da" / "Fork / derivate" anche per link creati dal tool). Fixture aggiornata alla forma reale + sessione delegata
 - ✅ Leader multi-finestra con versione nel lock: una versione più nuova subentra a una finestra viva con versione vecchia (0.1.x non scriveva la versione) e chiede di ricaricare le altre finestre; il leader vecchio-ma-aggiornato cede a uno più nuovo. Test
+- ✅ Verifica sul PC utente dopo il fix: copilot-agent **82/82** sessioni riconosciute (prima 14)
+- ✅ Titoli `|-`: `workspace.yaml` scrive i nomi lunghi come block scalar YAML (`name: |-` + righe indentate); `parseFlatYaml` gestisce block scalar, stringhe quotate su più righe; titoli ridotti a una riga (anche Copilot Chat `customTitle`). Adapter copilot-agent v3, copilot v3
 - ✅ Script diagnostici: `scripts/diagnose-db.mjs` (indice ChatTrail: conteggi/date per sorgente, parse_state), `smoke-adapters` modalità dettaglio, motivo dettagliato quando un file non produce sessioni
 
 ## Compattazione sessioni (richiesta utente 2026-12-15) — v0.2.0

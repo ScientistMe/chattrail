@@ -49,7 +49,7 @@ export function replayOperationLog(ops: any[]): any {
 export class CopilotAdapter implements SourceAdapter {
   readonly id = 'copilot' as const;
   readonly displayName = 'Copilot Chat';
-  readonly version = '2'; // 2: no line cap on the operation log (long sessions were dropped)
+  readonly version = '3'; // 2: no line cap on the operation log · 3: one-line titles
 
   private storages(o: AdapterOptions): string[] {
     if (o.pathOverride) return existingDirs([o.pathOverride]);
@@ -150,7 +150,7 @@ export class CopilotAdapter implements SourceAdapter {
       source: 'copilot',
       sourceSessionId: sid,
       sourceFile: file.path,
-      title: state.customTitle ?? (fp && fp.kind === 'text' ? firstLine(fp.text) : sid),
+      title: (typeof state.customTitle === 'string' && firstLine(state.customTitle)) || (fp && fp.kind === 'text' ? firstLine(fp.text) : sid),
       createdAt: created,
       updatedAt: toIso(state.lastMessageDate) ?? last ?? created,
       workspace: readWorkspace(file.path),
