@@ -147,4 +147,8 @@ Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunt
 - ✅ **Dashboard d'uso** (FR-AN-001/002/004/005), con costi stimati solo sui prezzi inseriti dall'utente.
 - ✅ Altre idee: riepilogo giornaliero/settimanale, "chat già fatta" (sessioni simili), chat rimaste in sospeso, storico AI per file, libreria di prompt.
 - ⏳ Da verificare: invio di un nuovo messaggio in una chat Copilot riaperta (nel profilo di prova Copilot non ha l'accesso).
+- ✅ **Multilingua** (NFR-UX-001): en, it, es, fr, de, zh-cn, hi; impostazione `chattrail.language`; `test/unit/l10n.test.ts` blocca testi mancanti o segnaposto rotti. Menu/comandi/impostazioni seguono VS Code (nessun language pack hindi).
+- ⏳ Traduzioni es/fr/de/zh-cn/hi da far rileggere a madrelingua.
+- ⏳ Tipo di lavoro, chat in sospeso (frasi come "prossimi passi") e parole ignorate nelle chat simili: regole solo in inglese e italiano, da estendere alle altre lingue.
+- ⏳ Descrizione Marketplace (README) solo in inglese, con un riassunto in italiano.
 - ✅ **v0.3.0 pubblicata il 2026-12-23** (Marketplace, Open VSX, GitHub Release). Il primo tentativo è fallito perché Azure DevOps non era disponibile: basta `gh run rerun <id> --failed`.

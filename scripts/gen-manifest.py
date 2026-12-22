@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generates package.json contributes + package.nls.json / package.nls.it.json from one table (NFR-UX-001)."""
+"""Generates package.json contributes + package.nls.json / package.nls.it.json from one table (NFR-UX-001).
+The other languages (package.nls.<lang>.json) are edited by hand; test/unit/l10n.test.ts fails when a key is missing."""
 import json, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 
@@ -76,6 +77,7 @@ HIDDEN = {"chattrail.sessionClick","chattrail.unfavorite","chattrail.loadMore","
 
 SETTINGS = [
  ("enabled","boolean",True,"Master switch.","Interruttore generale.",None),
+ ("language","string","auto","Language of ChatTrail's panels and messages: `auto` follows VS Code. Menus, commands and settings always follow the language of VS Code.","Lingua dei pannelli e dei messaggi di ChatTrail: `auto` segue VS Code. Menu, comandi e impostazioni seguono sempre la lingua di VS Code.",["auto","en","it","es","fr","de","zh-cn","hi"]),
  ("scope","string","workspace","`workspace` shows sessions of the open folders, `all` shows every session.","`workspace` mostra le sessioni delle cartelle aperte, `all` tutte.",["workspace","all"]),
  ("maxLineLengthChars","number",1000000,"Lines longer than this are replaced by a placeholder.","Le righe più lunghe vengono sostituite da un segnaposto.",None),
  ("sessions.tooltip","string","compact","Hover card on a session: `compact` (title, how the chat began, tool, project, date), `full` (also model, branch, tags, folders, resume options) or `off`. VS Code decides where hover cards appear; a smaller card covers fewer rows.","Scheda al passaggio del mouse su una sessione: `compact` (titolo, inizio chat, tool, progetto, data), `full` (anche modello, branch, tag, cartelle, modi di ripresa) o `off`. La posizione la decide VS Code; una scheda più piccola copre meno righe.",["compact","full","off"]),
@@ -110,7 +112,7 @@ SETTINGS = [
  ("sharedDataDir","string","","Share cache, metadata and archive between VS Code, Cursor, Windsurf.","Condividi cache, metadati e archivio tra VS Code, Cursor, Windsurf.",None),
  ("logLevel","string","INFO","Log level.","Livello di log.",["DEBUG","INFO","WARN","ERROR"]),
 ]
-SOURCES = [("claude","Claude Code"),("codex","Codex"),("copilot","Copilot Chat"),("copilot-agent","Copilot CLI / agent sessions"),("continue","Continue"),("cline","Cline"),("roo","Roo Code"),("kilo","Kilo Code")]
+SOURCES = [("claude","Claude Code"),("codex","Codex"),("copilot","Copilot Chat"),("copilot-agent","Copilot CLI / agent"),("continue","Continue"),("cline","Cline"),("roo","Roo Code"),("kilo","Kilo Code")]
 
 en, it = {}, {}
 commands = []
@@ -127,6 +129,7 @@ for k, typ, default, e, i, enum in SETTINGS:
     en[nk], it[nk] = e, i
     p = {"type": typ, "default": default, "markdownDescription": f"%{nk}%"}
     if enum: p["enum"] = enum
+    if k == "language": p["enumItemLabels"] = ["Auto","English","Italiano","Español","Français","Deutsch","简体中文","हिन्दी"]
     if k in ("sharedDataDir",): p["scope"] = "machine"
     if k.startswith("resume.cliPaths") or k.startswith("resume.recipes"): p["scope"] = "machine"
     props[f"chattrail.{k}"] = p
@@ -186,7 +189,7 @@ pkg = {
  "keywords":["claude","claude code","codex","openai","copilot","copilot chat","chat history","ai history","conversation history","prompt history","sessions","resume","context","continue","cline","roo code","kilo code","gemini","aider","search","bookmarks","tags","agent","llm","productivity"],
  "galleryBanner":{"color":"#1F2430","theme":"dark"},
  "repository": base.get("repository",{"type":"git","url":"https://github.com/OWNER/chattrail"}),
- "main":"./dist/extension.js","l10n":"./l10n",
+ "main":"./dist/extension.js",
  "activationEvents":["onStartupFinished"],
  "capabilities":{"untrustedWorkspaces":{"supported":"limited","description":"Resume via CLI and command execution are disabled in untrusted workspaces."}},
  "extensionKind":["ui","workspace"],

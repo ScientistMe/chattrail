@@ -126,7 +126,7 @@ function renderCompact(): HTMLElement | undefined {
   if (!c) return undefined;
   const h = state.header;
   const outdated = c.sourceUpdatedAt < h.updatedAt;
-  const when = new Date(c.createdAt).toLocaleString();
+  const when = new Date(c.createdAt).toLocaleString(document.documentElement.lang || undefined);
   const head = el('summary', {}, '✨ ' + L.compactSummary,
     el('span', { class: 'muted' }, ` · ${c.mode === 'llm' ? fmt(L.byModel, c.model ?? 'AI') : L.localSummary} · ${when}`),
     outdated ? el('span', { class: 'warn' }, ` · ⚠ ${L.outdated}`) : undefined);
@@ -256,7 +256,7 @@ function renderTurn(t: Turn): HTMLElement {
       return cb;
     })() : undefined,
     el('span', { class: 'label' }, t.label), el('span', { class: 'who' }, name),
-    t.timestamp ? el('span', { class: 'ts' }, new Date(t.timestamp).toLocaleString()) : undefined,
+    t.timestamp ? el('span', { class: 'ts' }, new Date(t.timestamp).toLocaleString(document.documentElement.lang || undefined)) : undefined,
     t.model ? el('span', { class: 'ts' }, t.model) : undefined,
     bm ? el('span', { class: 'star' }, '★') : undefined,
     el('span', { class: 'turn-actions' },

@@ -213,15 +213,18 @@ exports.run = async function run() {
       await resetAll();
     },
   };
-  // layout checks, only when asked by name: Italian labels, then a narrow editor
+  // layout checks, only when asked by name (DEMO_LANG=hi, de, zh-cn…): every dashboard page, with and without the sidebar
   const checks = {
+    async language() {
+      await exec('workbench.action.closeSidebar');
+      await exec('chattrail.openDashboard');
+      await sleep(3000);
+      mark('language.start');
+      await sleep(700);
+      mark('language.end');
+    },
     async layout() {
-      const it = JSON.parse(fs.readFileSync(path.join(ext.extensionPath, 'l10n', 'bundle.l10n.it.json'), 'utf8'));
       const p = await exec('chattrail.openDashboard');
-      p.panel.webview.html = p.panel.webview.html.replace(/:"((?:[^"\\]|\\.)*)"/g, (all, s) => {
-        const tr = it[JSON.parse(`"${s}"`)];
-        return tr ? ':' + JSON.stringify(tr) : all;
-      });
       await sleep(2500);
       mark('layout.start');
       await sleep(1500);

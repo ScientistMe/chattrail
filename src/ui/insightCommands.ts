@@ -7,8 +7,8 @@ import type { RecapRange } from '../services/analytics';
 import type { Deps } from './commands';
 import { DashboardPanel, rangeLabel, recapText } from './dashboardPanel';
 import { ReaderPanel } from './readerPanel';
+import { t } from './l10n';
 
-const t = vscode.l10n.t;
 
 export function registerInsightCommands(d: Deps, reg: (id: string, fn: (...a: never[]) => unknown) => void, one: (arg?: never) => Promise<string | undefined>): void {
   reg('chattrail.openDashboard', () => DashboardPanel.open(d));

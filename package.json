@@ -2,7 +2,7 @@
   "name": "chattrail",
   "displayName": "ChatTrail",
   "description": "%ext.desc%",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "danieleciattaglia",
   "license": "MIT",
   "author": "Reeo",
@@ -55,7 +55,6 @@
     "url": "https://github.com/ScientistMe/chattrail.git"
   },
   "main": "./dist/extension.js",
-  "l10n": "./l10n",
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -878,6 +877,31 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "%cfg.enabled%"
+        },
+        "chattrail.language": {
+          "type": "string",
+          "default": "auto",
+          "markdownDescription": "%cfg.language%",
+          "enum": [
+            "auto",
+            "en",
+            "it",
+            "es",
+            "fr",
+            "de",
+            "zh-cn",
+            "hi"
+          ],
+          "enumItemLabels": [
+            "Auto",
+            "English",
+            "Italiano",
+            "Español",
+            "Français",
+            "Deutsch",
+            "简体中文",
+            "हिन्दी"
+          ]
         },
         "chattrail.scope": {
           "type": "string",

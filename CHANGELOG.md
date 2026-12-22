@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — 2026-12-23
+Verified on: VS Code 1.151 and 1.130 (full integration suite on both, synthetic data). Not verified yet: reopening Copilot CLI **agent** sessions in the Chat view, and sending a new message in a reopened Copilot chat.
+
+![The dashboard in six languages](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/languages.png)
+
+- **Five new languages**: Spanish, French, German, Simplified Chinese and Hindi, besides English and Italian. Panels, dashboard, messages, menus, commands and settings are translated.
+- **Choose the language** with `chattrail.language`; by default ChatTrail follows VS Code. Menus, commands and settings always use the language of VS Code, which has no Hindi pack: with Hindi they stay in English.
+- Dates and numbers follow the chosen language.
+- Fixed: on recent VS Code versions, resuming a Copilot chat already open in the Chat view left a duplicate tab in the editor.
+- Dashboard: the five figures stay on one row with the sidebar open.
+
 ## 0.3.0 — 2026-12-23
 Verified on: VS Code 1.130 with synthetic chats in an isolated profile. Not verified yet: reopening Copilot CLI **agent** sessions in the Chat view, and sending a new message in a reopened Copilot chat.
 

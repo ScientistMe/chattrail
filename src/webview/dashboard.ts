@@ -20,6 +20,8 @@ const persist = () => api.setState({ days: S.days, source: S.source, range: S.ra
 // ---------- helpers ----------
 const fmt = (s: string, ...a: unknown[]): string => s.replace(/\{(\d)\}/g, (_, i) => String(a[Number(i)] ?? ''));
 const nf = new Intl.NumberFormat(L.lang);
+/** German nouns keep their capital */
+const lower = (s: string): string => (L.lang.startsWith('de') ? s : s.toLowerCase());
 const compact = new Intl.NumberFormat(L.lang, { notation: 'compact', maximumFractionDigits: 1 });
 const n0 = (v: number): string => (v < 10_000 ? nf.format(Math.round(v)) : compact.format(v));
 const date = (k: string, o: Intl.DateTimeFormatOptions): string => new Date(`${k}T12:00:00`).toLocaleDateString(L.lang, o);
@@ -546,9 +548,9 @@ function renderRecap(m: any): void {
   if (!r.sessions) return paint(empty('recap', L.recapEmpty, L.recapEmptySub));
   const span = r.from === r.to ? date(r.from, { weekday: 'long', day: 'numeric', month: 'long' }) : `${date(r.from, { day: 'numeric', month: 'long' })} – ${date(r.to, { day: 'numeric', month: 'long' })}`;
   paint(el('section', 'card recap-head', el('div', '', el('span', 'eyebrow', L.ranges[m.range]), el('h2', 'big', span)),
-    el('div', 'recap-nums', ...[[r.sessions, L.chats], [r.prompts, L.prompts.toLowerCase()], [r.files, L.filesEdited.toLowerCase()]].map(([v, l]) => el('div', '', el('b', '', n0(v as number)), el('span', 'muted', l as string)))),
+    el('div', 'recap-nums', ...[[r.sessions, L.chats], [r.prompts, lower(L.prompts)], [r.files, lower(L.filesEdited)]].map(([v, l]) => el('div', '', el('b', '', n0(v as number)), el('span', 'muted', l as string)))),
     el('div', 'recap-acts', btn('primary', L.copy, () => post({ type: 'recapAction', action: 'copy', range: m.range }), 'copy'), btn('ghost', L.openMd, () => post({ type: 'recapAction', action: 'open', range: m.range }), 'files'))),
-  ...r.projects.map((p: any) => el('section', 'card recap-project', el('header', '', el('h2', '', p.name || L.noProject), el('span', 'muted', `${nf.format(p.prompts)} ${L.prompts.toLowerCase()}`)),
+  ...r.projects.map((p: any) => el('section', 'card recap-project', el('header', '', el('h2', '', p.name || L.noProject), el('span', 'muted', `${nf.format(p.prompts)} ${lower(L.prompts)}`)),
     el('ul', '', ...p.items.map((i: any) => el('li', '', el('span', 'cat', icon(i.category)), el('div', '', btn('session-title', i.title, () => post({ type: 'open', id: i.id })), i.note && el('p', 'opening', i.note),
       el('div', 'meta', el('span', '', el('i', `dot ${srcClass(i.source)}`), label(i.source)), el('span', '', L.categories[i.category]), ...i.files.slice(0, 3).map((f: string) => el('code', '', base(f))), i.files.length > 3 && el('span', '', `+${i.files.length - 3}`), i.unfinished && el('span', 'reason', L.stillOpen)))))))));
 }

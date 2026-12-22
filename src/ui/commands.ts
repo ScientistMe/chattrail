@@ -18,8 +18,8 @@ import { registerInsightCommands } from './insightCommands';
 import { ReaderPanel } from './readerPanel';
 import type { SearchPanel } from './searchPanel';
 import type { GroupBy, Node, SessionsTree, SortKey } from './sessionsTree';
+import { t } from './l10n';
 
-const t = vscode.l10n.t;
 const log = new Logger('commands');
 
 export interface Deps {
@@ -513,7 +513,7 @@ export function activeSession(d: Pick<Deps, 'store'>): string | undefined {
   return (recent.find((r) => r.workspace && ws.includes(r.workspace.path)) ?? recent[0])?.id;
 }
 
-export async function pickSession(d: Pick<Deps, 'store' | 'meta'>, title = vscode.l10n.t('Open session…'), exclude?: string): Promise<string | undefined> {
+export async function pickSession(d: Pick<Deps, 'store' | 'meta'>, title = t('Open session…'), exclude?: string): Promise<string | undefined> {
   const items = d.store.all().filter((r) => r.id !== exclude).slice(0, 2000).map((r) => {
     const m = d.meta.get(r.id);
     return {

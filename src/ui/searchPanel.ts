@@ -8,8 +8,8 @@ import { sourceLabel } from '../core/model';
 import { newId } from '../core/util';
 import { panelQuery } from '../services/query';
 import type { GroupBy, SessionsTree, SortKey } from './sessionsTree';
+import { locale, t } from './l10n';
 
-const t = vscode.l10n.t;
 
 const SORT_KEYS = ['updated', 'created', 'title', 'length', 'resumed', 'workspace'] as const;
 const GROUPS = ['date', 'none', 'source', 'workspace', 'folder', 'tag', 'status'] as const;
@@ -175,7 +175,7 @@ export class SearchPanel implements vscode.WebviewViewProvider {
       periods: { any: t('Any time'), today: t('Today'), '7d': t('Last 7 days'), '30d': t('Last 30 days'), '90d': t('Last 90 days'), '365d': t('Last year') },
     };
     const data = JSON.stringify(L).replace(/</g, '\\u003c');
-    return `<!DOCTYPE html><html lang="${vscode.env.language}"><head><meta charset="UTF-8">
+    return `<!DOCTYPE html><html lang="${locale()}"><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${css}"></head>

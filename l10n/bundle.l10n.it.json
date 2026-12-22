@@ -129,8 +129,6 @@
   "Replace": "Sostituisci",
   "Imported metadata for {0} sessions.": "Importati i metadati di {0} sessioni.",
   "Import failed: {0}": "Importazione non riuscita: {0}",
-  "{0} files, {1} sessions indexed this run, {2} errors": "{0} file, {1} sessioni indicizzate in questo passaggio, {2} errori",
-  "Detected sources": "Sorgenti rilevate",
   "Open session…": "Apri sessione…",
   "Search all AI sessions": "Cerca in tutte le sessioni AI",
   "words \"exact phrase\" -exclude term* /regex/ tag:x source:claude role:prompt": "parole \"frase esatta\" -escludi termine* /regex/ tag:x source:claude role:prompt",
@@ -205,10 +203,8 @@
   "(no work item)": "(senza work item)",
   "(untagged)": "(senza tag)",
   "Pinned": "Fissate",
-  "Smart folders": "Cartelle intelligenti",
   "Smart folder": "Cartella intelligente",
   "(no folder)": "(senza cartella)",
-  "Load more… ({0})": "Carica altre… ({0})",
   "{0} msg": "{0} msg",
   "archived": "archiviata",
   "Last turn": "Ultimo turno",
@@ -480,5 +476,7 @@
   "Save to prompt library": "Salva nella libreria di prompt",
   "The last step failed": "L'ultimo passo è fallito",
   "edits": "modifiche",
-  "mostly {0}": "soprattutto {0}"
+  "mostly {0}": "soprattutto {0}",
+  "Reload window": "Ricarica finestra",
+  "The language of ChatTrail changed. Reload the window to apply it.": "La lingua di ChatTrail è cambiata. Ricarica la finestra per applicarla."
 }

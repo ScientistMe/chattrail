@@ -22,9 +22,9 @@ import { ReaderPanel } from './ui/readerPanel';
 import { SearchPanel } from './ui/searchPanel';
 import { sourceLabel } from './core/model';
 import { SessionsTree } from './ui/sessionsTree';
+import { languageChanged, t } from './ui/l10n';
 
 const log = new Logger('main');
-const t = vscode.l10n.t;
 let db: SqlDriver | undefined;
 let lock: LeaderLock | undefined;
 let metaRef: MetadataService | undefined;
@@ -90,8 +90,8 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     if (n === lastFailureCount) return;
     lastFailureCount = n;
     const tools = failed.map((f) => sourceLabel(f.adapter)).join(', ');
-    const details = vscode.l10n.t('Show details');
-    void vscode.window.showWarningMessage(vscode.l10n.t('ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.', n, tools), details).then((pick) => {
+    const details = t('Show details');
+    void vscode.window.showWarningMessage(t('ChatTrail could not read {0} session files ({1}). The other sessions are indexed normally.', n, tools), details).then((pick) => {
       if (pick === details) output.show(true);
     });
   });
@@ -114,6 +114,10 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
       if (!e.affectsConfiguration('chattrail')) return;
       Logger.level = config.logLevel;
       tree.refresh(true);
+      if (e.affectsConfiguration('chattrail.language') && languageChanged()) {
+        const reload = t('Reload window');
+        void vscode.window.showInformationMessage(t('The language of ChatTrail changed. Reload the window to apply it.'), reload).then((a) => a === reload && vscode.commands.executeCommand('workbench.action.reloadWindow'));
+      }
       if (e.affectsConfiguration('chattrail.sources') || e.affectsConfiguration('chattrail.enabled')) void reindex();
     }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => tree.refresh(true)),

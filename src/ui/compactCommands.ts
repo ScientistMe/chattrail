@@ -16,8 +16,8 @@ import { compactSession, type LlmModel } from '../services/compactor';
 import type { Deps } from './commands';
 import { bytes, shortDateTime } from './format';
 import { ReaderPanel } from './readerPanel';
+import { locale, t } from './l10n';
 
-const t = vscode.l10n.t;
 const log = new Logger('compact');
 
 export type ShareAction = 'copySummary' | 'copyPack' | 'save' | 'open';
@@ -74,7 +74,7 @@ export function registerCompactCommands(d: Deps, reg: (id: string, fn: (...a: ne
     d.meta.update(id, (m) => (m.compact = result));
     log.info('session compacted', { id, mode: result.mode, model: result.model, calls: result.calls, tokens: result.tokens, from: fullTokens });
     if (fallback) void vscode.window.showWarningMessage(t('The model could not summarize this session ({0}). The local summary was used instead.', fallback));
-    else vscode.window.setStatusBarMessage(t('Session compacted: ~{0} tokens instead of ~{1}', result.tokens.toLocaleString(), fullTokens.toLocaleString()), 6000);
+    else vscode.window.setStatusBarMessage(t('Session compacted: ~{0} tokens instead of ~{1}', result.tokens.toLocaleString(locale()), fullTokens.toLocaleString(locale())), 6000);
     ReaderPanel.refreshAll([id]);
     return result;
   };
@@ -132,7 +132,7 @@ export function registerCompactCommands(d: Deps, reg: (id: string, fn: (...a: ne
         : d.resume.buildPack([id], { useSummary: true }, true).markdown; // crossTool = redacted
     if (act === 'copySummary' || act === 'copyPack') {
       await vscode.env.clipboard.writeText(content);
-      vscode.window.setStatusBarMessage(t('Copied (~{0} tokens)', estimateTokens(content).toLocaleString()), 5000);
+      vscode.window.setStatusBarMessage(t('Copied (~{0} tokens)', estimateTokens(content).toLocaleString(locale())), 5000);
     } else if (act === 'open') {
       await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ content, language: 'markdown' }), { preview: false });
     } else {

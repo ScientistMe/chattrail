@@ -1,11 +1,13 @@
 import * as vscode from 'vscode';
+import { locale } from './l10n';
 
-const lang = () => vscode.env.language || 'en';
+const lang = () => locale();
 
 /** `16-lug-26 14:32` style (FR-SES-002) */
 export function shortDateTime(iso: string): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
+  if (/^(zh|ja|ko|hi)/.test(lang())) return d.toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' });
   const day = d.toLocaleDateString(lang(), { day: '2-digit' });
   const mon = d.toLocaleDateString(lang(), { month: 'short' }).replace('.', '');
   const yr = d.toLocaleDateString(lang(), { year: '2-digit' });

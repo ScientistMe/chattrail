@@ -13,9 +13,9 @@ import type { Repository } from '../storage/repository';
 import { buildContextPack, type PackInput, type PackStrings } from './contextPack';
 import { chatAddress, type ChatAddress } from './vscodeChat';
 import { commandLine, mergeRecipes, type Recipe, type ShellKind, substitute, type Vars } from './recipes';
+import { locale, t } from '../ui/l10n';
 
 const log = new Logger('resume');
-const t = vscode.l10n.t;
 
 export interface ResumeOptions {
   fromTurn?: number;
@@ -238,7 +238,7 @@ export class ResumeService {
       extraPatterns: config.redactionPatterns,
       extraInstruction: o.extraInstruction,
       strings: packStrings(),
-      locale: vscode.env.language,
+      locale: locale(),
     });
   }
 
@@ -378,7 +378,12 @@ export class ResumeService {
     }
     if (config.copilotOpenIn === 'sidebar') {
       try {
+        const label = vscode.window.tabGroups.activeTabGroup.activeTab?.label;
         await vscode.commands.executeCommand('workbench.action.chat.openInSidebar');
+        // already in the chat view: newer versions (seen on 1.151) leave the editor tab open as a duplicate
+        await new Promise((r) => setTimeout(r, 300));
+        const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+        if (tab && isChat() && tab.label === label) await vscode.window.tabGroups.close(tab, true);
       } catch (e) {
         log.info('chat left in the editor', { error: (e as Error).message });
       }

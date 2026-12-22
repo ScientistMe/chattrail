@@ -39,6 +39,7 @@ It runs locally, makes no network calls, and **never modifies your AI tools' fil
 | ✨ **Compact** | Turn a huge session into a short briefing (with AI or fully local), continue from it or share it |
 | 🖱️ **Right-click menu** | 26 actions on every session: [see them all](#️-right-click-a-session-everything-it-can-do) |
 | 🗄️ **Archive** | A local copy of every session, so chats survive when a tool cleans up its history |
+| 🌍 **7 languages** | English, Italian, Spanish, French, German, Simplified Chinese and Hindi |
 | 🔒 **Private** | Read-only, offline, no telemetry; secrets are redacted from Context Packs |
 
 ## Supported tools
@@ -210,6 +211,14 @@ Most of ChatTrail lives in the context menu of a session. Select several session
 - **Share between editors**: point `chattrail.sharedDataDir` at the same folder in VS Code, Cursor and Windsurf to share one library.
 - **Backup**: tags, folders and notes are stored in SQLite and mirrored to a JSON file with 10 rotating backups. Use **Export / Import Metadata** to move them to another machine.
 
+## 🌍 Languages
+
+ChatTrail speaks **English, Italiano, Español, Français, Deutsch, 简体中文 and हिन्दी**. It follows the language of VS Code, or the one you pick in `chattrail.language`.
+
+Menus, command names and settings always use the language of VS Code. VS Code has no Hindi language pack, so with Hindi those stay in English. See a wording that sounds odd? [Tell us](https://github.com/ScientistMe/chattrail/issues) or send a pull request: the texts are in `l10n/` and `package.nls.<language>.json`.
+
+![The ChatTrail dashboard in Italian, Spanish, French, German, Chinese and Hindi](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/languages.png)
+
 ## 🔒 Privacy
 
 - **Read-only**: ChatTrail never writes to your AI tools' files.
@@ -236,6 +245,7 @@ All commands are in the Command Palette under **ChatTrail:**.
 | Setting | Default | |
 |---|---|---|
 | `chattrail.scope` | `workspace` | Show the sessions of the open folders, or `all` (search always looks everywhere) |
+| `chattrail.language` | `auto` | Language of the panels and messages: `en`, `it`, `es`, `fr`, `de`, `zh-cn`, `hi`, or the one of VS Code |
 | `chattrail.sources.<tool>.enabled` / `.path` | `true` / `""` | Turn a tool on or off, or point it at a custom data folder |
 | `chattrail.resume.strategyOrder` | native → cli → new chat with context → clipboard | Order in which resume strategies are tried |
 | `chattrail.resume.previewPack` | `cross-tool` | Preview the Context Pack before sending it |

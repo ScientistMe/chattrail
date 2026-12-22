@@ -10,8 +10,8 @@ import type { SearchResult, SearchService } from '../services/searchService';
 import type { SessionStore } from '../services/sessionStore';
 import type { ResumeService } from '../resume/resumeService';
 import { bytes, COLOR_THEME, relative, shortDateTime, SOURCE_ICONS } from './format';
+import { t } from './l10n';
 
-const t = vscode.l10n.t;
 
 export type GroupBy = 'date' | 'source' | 'workspace' | 'branch' | 'workItem' | 'tag' | 'folder' | 'status' | 'none';
 export type SortKey = 'updated' | 'created' | 'title' | 'workspace' | 'length' | 'model' | 'size' | 'resumed';

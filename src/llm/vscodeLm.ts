@@ -3,8 +3,8 @@
 import * as vscode from 'vscode';
 import { config } from '../core/config';
 import type { LlmModel } from '../services/compactor';
+import { locale, t } from '../ui/l10n';
 
-const t = vscode.l10n.t;
 const CONSENT_KEY = 'chattrail.llm.consent';
 
 export const modelKey = (m: vscode.LanguageModelChat): string => `${m.vendor}/${m.id}`;
@@ -82,7 +82,7 @@ export async function confirmSend(ctx: vscode.ExtensionContext, m: vscode.Langua
   const send = t('Send');
   const always = t('Always for this model');
   const a = await vscode.window.showInformationMessage(
-    t('Send this session to {0} ({1}) to summarize it? About {2} tokens in {3} part(s); secrets are masked before sending.', m.name, m.vendor, tokens.toLocaleString(), parts),
+    t('Send this session to {0} ({1}) to summarize it? About {2} tokens in {3} part(s); secrets are masked before sending.', m.name, m.vendor, tokens.toLocaleString(locale()), parts),
     { modal: true },
     send,
     always,

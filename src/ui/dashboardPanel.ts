@@ -15,8 +15,8 @@ import { redactSecrets } from '../resume/redaction';
 import type { Deps } from './commands';
 import { num, relative } from './format';
 import { ReaderPanel } from './readerPanel';
+import { locale, t } from './l10n';
 
-const t = vscode.l10n.t;
 const log = new Logger('dashboard');
 
 export type DashboardView = 'overview' | 'unfinished' | 'recap' | 'similar' | 'files' | 'prompts';
@@ -67,7 +67,7 @@ export function dashboardInput(d: Pick<Deps, 'repo' | 'store' | 'meta'>): Dashbo
 
 export function recapText(d: Pick<Deps, 'repo' | 'store' | 'meta'>, range: RecapRange): string {
   const r = recap(dashboardInput(d), range);
-  const day = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString(vscode.env.language, { day: 'numeric', month: 'long' });
+  const day = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
   const md = recapMarkdown(r, {
     title: `${rangeLabel(range)} · ${r.from === r.to ? day(r.from) : `${day(r.from)} – ${day(r.to)}`}`,
     totals: t('{0} AI chats, {1} prompts, {2} files edited', num(r.sessions), num(r.prompts), num(r.files)),
@@ -261,7 +261,7 @@ export class DashboardPanel {
     const uri = (f: string) => w.asWebviewUri(vscode.Uri.joinPath(this.d.ctx.extensionUri, 'dist', 'webview', f));
     const csp = `default-src 'none'; img-src ${w.cspSource} data:; style-src ${w.cspSource}; script-src 'nonce-${nonce}'`;
     const data = JSON.stringify(strings()).replace(/</g, '\\u003c');
-    return `<!DOCTYPE html><html lang="${vscode.env.language}"><head><meta charset="UTF-8">
+    return `<!DOCTYPE html><html lang="${locale()}"><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${uri('dashboard.css')}"></head>
@@ -273,7 +273,7 @@ export class DashboardPanel {
 
 function strings() {
   return {
-    lang: vscode.env.language,
+    lang: locale(),
     views: { overview: t('Overview'), unfinished: t('Unfinished'), recap: t('Recap'), similar: t('Already discussed?'), files: t('File history'), prompts: t('Prompts') },
     subtitles: {
       overview: t('How you work with AI, computed on this machine'),

@@ -26,6 +26,7 @@ const wsStorage = path.join(userDir, 'User', 'workspaceStorage');
 fs.cpSync(path.join(data, 'copilot'), wsStorage, { recursive: true });
 fs.writeFileSync(path.join(userDir, 'User', 'settings.json'), JSON.stringify({
   'chattrail.scope': 'all',
+  'chattrail.language': process.env.DEMO_LANG ?? 'en',
   'chattrail.sources.copilot.path': wsStorage,
   'chattrail.sources.continue.path': path.join(data, 'continue', 'sessions'),
   'chattrail.sources.cline.path': path.join(data, 'cline', 'tasks'),
@@ -95,7 +96,7 @@ await runTests({
   extensionTestsPath: path.join(root, 'scripts', 'demo', 'scenes.js'),
   launchArgs: [ws, '--user-data-dir', userDir, '--extensions-dir', path.join(tmp, 'ext'), '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes'],
   extensionTestsEnv: {
-    CHATTRAIL_TEST: '1', DEMO_MARK_DIR: marks, DEMO_SCENES: process.argv[2] ?? '', DEMO_IT: process.env.DEMO_IT ?? '',
+    CHATTRAIL_TEST: '1', DEMO_MARK_DIR: marks, DEMO_SCENES: process.argv[2] ?? '',
     CLAUDE_CONFIG_DIR: path.join(data, 'claude'), CODEX_HOME: path.join(data, 'codex'), CHATTRAIL_HOME: tmp,
   },
 });

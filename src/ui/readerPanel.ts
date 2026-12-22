@@ -9,8 +9,8 @@ import type { SessionStore } from '../services/sessionStore';
 import type { Repository } from '../storage/repository';
 import type { ResumeService } from '../resume/resumeService';
 import { bytes, num, shortDateTime } from './format';
+import { locale, t } from './l10n';
 
-const t = vscode.l10n.t;
 
 const Msg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready') }),
@@ -92,7 +92,7 @@ export class ReaderPanel {
     const css = w.asWebviewUri(vscode.Uri.joinPath(this.d.ctx.extensionUri, 'dist', 'webview', 'reader.css'));
     const csp = `default-src 'none'; img-src ${w.cspSource} data:; style-src ${w.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; font-src ${w.cspSource}`;
     const strings = JSON.stringify(readerStrings()).replace(/</g, '\\u003c');
-    return `<!DOCTYPE html><html lang="${vscode.env.language}"><head><meta charset="UTF-8">
+    return `<!DOCTYPE html><html lang="${locale()}"><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${css}"></head>
