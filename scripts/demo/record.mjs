@@ -21,18 +21,22 @@ const ws = path.join(tmp, 'shop-api');
 fs.mkdirSync(ws);
 const userDir = path.join(tmp, 'user');
 fs.mkdirSync(path.join(userDir, 'User'), { recursive: true });
+// Copilot chats live in this profile's own workspace storage, like in real life (native resume needs it)
+const wsStorage = path.join(userDir, 'User', 'workspaceStorage');
+fs.cpSync(path.join(data, 'copilot'), wsStorage, { recursive: true });
 fs.writeFileSync(path.join(userDir, 'User', 'settings.json'), JSON.stringify({
   'chattrail.scope': 'all',
-  'chattrail.sources.copilot.path': path.join(data, 'copilot'),
+  'chattrail.sources.copilot.path': wsStorage,
   'chattrail.sources.continue.path': path.join(data, 'continue', 'sessions'),
   'chattrail.sources.cline.path': path.join(data, 'cline', 'tasks'),
   'chattrail.sources.roo.enabled': false,
   'chattrail.sources.kilo.enabled': false,
   'chattrail.sharedDataDir': path.join(tmp, 'store'),
   'chattrail.llm.model': 'none', // demo: local summary, no model/consent prompts
+  'chattrail.costs.prices': { Opus: { input: 5, output: 25 }, Sonnet: { input: 3, output: 15 }, GPT: { input: 2, output: 10 } }, // invented, demo only
   'security.workspace.trust.enabled': false,
   'workbench.startupEditor': 'none',
-  'workbench.colorTheme': 'Default Dark Modern',
+  'workbench.colorTheme': process.env.DEMO_THEME ?? 'Default Dark Modern',
   'workbench.secondarySideBar.defaultVisibility': 'hidden',
   'chat.commandCenter.enabled': false,
   'workbench.tips.enabled': false,
@@ -40,7 +44,7 @@ fs.writeFileSync(path.join(userDir, 'User', 'settings.json'), JSON.stringify({
   'update.mode': 'none',
 }));
 
-const outDir = path.join(root, 'media', 'demo');
+const outDir = process.env.DEMO_OUT ?? path.join(root, 'media', 'demo');
 fs.mkdirSync(outDir, { recursive: true });
 
 const winScript = `ObjC.import('CoreGraphics');
@@ -91,7 +95,7 @@ await runTests({
   extensionTestsPath: path.join(root, 'scripts', 'demo', 'scenes.js'),
   launchArgs: [ws, '--user-data-dir', userDir, '--extensions-dir', path.join(tmp, 'ext'), '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes'],
   extensionTestsEnv: {
-    CHATTRAIL_TEST: '1', DEMO_MARK_DIR: marks, DEMO_SCENES: process.argv[2] ?? '',
+    CHATTRAIL_TEST: '1', DEMO_MARK_DIR: marks, DEMO_SCENES: process.argv[2] ?? '', DEMO_IT: process.env.DEMO_IT ?? '',
     CLAUDE_CONFIG_DIR: path.join(data, 'claude'), CODEX_HOME: path.join(data, 'codex'), CHATTRAIL_HOME: tmp,
   },
 });
@@ -104,8 +108,9 @@ for (const scene of fs.readdirSync(frames)) {
   const times = JSON.parse(fs.readFileSync(path.join(dir, 'times.json'), 'utf8'));
   const list = times.map((t, i) => `file '${String(i).padStart(4, '0')}.png'\nduration ${((times[i + 1] ?? t + 1500) - t) / 1000}`).join('\n') + `\nfile '${String(times.length - 1).padStart(4, '0')}.png'\n`;
   fs.writeFileSync(path.join(dir, 'list.txt'), list);
-  const crop = process.env[`CROP_${scene.toUpperCase()}`] ?? process.env.DEMO_CROP ?? 'iw:ih:0:0';
-  const width = process.env[`WIDTH_${scene.toUpperCase()}`] ?? process.env.DEMO_WIDTH ?? '960';
+  const sidebar = ['organize', 'sort'].includes(scene); // only the sidebar matters there
+  const crop = process.env[`CROP_${scene.toUpperCase()}`] ?? process.env.DEMO_CROP ?? (sidebar ? '780:900:0:0' : 'iw:ih:0:0');
+  const width = process.env[`WIDTH_${scene.toUpperCase()}`] ?? process.env.DEMO_WIDTH ?? (sidebar ? '780' : '960');
   const ext = scene === 'still' ? 'png' : 'gif';
   const out = path.join(outDir, `${scene}.${ext}`);
   // window captures carry an alpha channel that GIF palettes treat as transparency: go through an

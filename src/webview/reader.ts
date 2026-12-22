@@ -261,6 +261,7 @@ function renderTurn(t: Turn): HTMLElement {
     bm ? el('span', { class: 'star' }, '★') : undefined,
     el('span', { class: 'turn-actions' },
       button('★', () => post({ type: 'bookmark', turnIndex: t.index }), 'mini', L.bookmark),
+      ...(t.role === 'user' ? [button('💾', () => post({ type: 'savePrompt', text: turnText(t) }), 'mini', L.savePrompt)] : []),
       button('📝', () => post({ type: 'annotate', turnIndex: t.index }), 'mini', L.annotate),
       button('⧉', () => post({ type: 'copy', text: t.label }), 'mini', L.copyRef),
       button('📋', () => post({ type: 'copy', text: `[Session: ${state.header.title}] ${t.label} · ${name}\n\n${turnText(t)}` }), 'mini', L.copyTurn),

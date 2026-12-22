@@ -18,6 +18,8 @@ export interface Recipe {
   requiresExtension?: string;
   binary?: string[];
   native?: CommandSpec;
+  /** the sources are chats stored by VS Code itself: native resume reopens them by address (vscodeChat.ts) */
+  nativeChat?: boolean;
   cli?: CliSpec;
   newChatWithContext?: CommandSpec;
   newChatCli?: CliSpec;
@@ -62,6 +64,16 @@ export const BUILTIN_RECIPES: Record<string, Recipe> = {
     cli: { args: ['resume', '${sourceSessionId}'], cwd: '${workspacePath}' },
     newChatCli: { args: ['${instruction} (context file: ${packPath})'], cwd: '${workspacePath}' },
   },
+  'copilot-chat': {
+    label: 'GitHub Copilot Chat',
+    // listed before the CLI: a Copilot chat is best continued in VS Code
+    sources: ['copilot', 'copilot-agent'],
+    nativeChat: true,
+    requiresExtension: 'github.copilot-chat',
+    newChatWithContext: { command: 'workbench.action.chat.open', args: [{ query: '#file:${packPath} ${instruction}', isPartialQuery: true }] },
+    fileRefPrefix: '#file:',
+    acceptsAttachments: true,
+  },
   'copilot-cli': {
     // Copilot CLI: `--resume <sessionId>` and `-i <prompt>` (from the CLI docs; the session id is the
     // session-state folder name). Not runnable on the dev machine — see docs/adapters/copilot-agent.md.
@@ -71,14 +83,6 @@ export const BUILTIN_RECIPES: Record<string, Recipe> = {
     cli: { args: ['--resume', '${sourceSessionId}'], cwd: '${workspacePath}' },
     newChatCli: { args: ['-i', '${instruction} @${packPath}'], cwd: '${workspacePath}' },
     fileRefPrefix: '@',
-  },
-  'copilot-chat': {
-    label: 'GitHub Copilot Chat',
-    sources: [],
-    requiresExtension: 'github.copilot-chat',
-    newChatWithContext: { command: 'workbench.action.chat.open', args: [{ query: '#file:${packPath} ${instruction}', isPartialQuery: true }] },
-    fileRefPrefix: '#file:',
-    acceptsAttachments: true,
   },
   'continue': {
     label: 'Continue',

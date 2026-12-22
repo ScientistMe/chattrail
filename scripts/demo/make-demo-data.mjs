@@ -94,6 +94,39 @@ const codex = [
   },
 ];
 
+// A year of invented short chats, so the dashboard has a realistic shape. Deterministic pseudo-random numbers.
+const copilot = [];
+let seed = 42;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const pick = (xs) => xs[Math.floor(rnd() * xs.length)];
+const TOPICS = [
+  ['/demo/shop-api', 'src/orders/total.ts', ['Fix the rounding bug in the order total', 'Add an endpoint to cancel an order', 'Write unit tests for the discount rules', 'Refactor the order service, it is too long', 'Why does this query lock the table?']],
+  ['/demo/shop-api', 'src/middleware/rateLimit.ts', ['Add a burst allowance to the rate limiter', 'The rate limiter returns a wrong Retry-After, fix it']],
+  ['/demo/web-app', 'src/pages/Checkout.tsx', ['Add Apple Pay to the checkout page', 'Fix the crash when the cart is empty', 'Simplify the checkout form state', 'Test the coupon field with playwright']],
+  ['/demo/web-app', 'src/theme/colors.css', ['Add a high contrast theme', 'How does color-mix work in CSS?', 'Review this palette for accessibility']],
+  ['/demo/infra', '.github/workflows/ci.yml', ['Cache the docker layers in the CI pipeline', 'The deploy workflow fails on main, fix it', 'Publish the release notes automatically']],
+  ['/demo/mobile', 'lib/sync/merge.dart', ['Add retry to the sync queue', 'Explain hybrid logical clocks', 'Document the sync protocol in the README']],
+];
+const ENDS = ['Done, all tests pass.', 'Done. The change is small and covered by a test.', 'Fixed: the value was read before it was updated.', 'Here is the explanation, with a short example.'];
+for (let day = 1; day < 360; day++) {
+  const date = new Date(now - day * D);
+  const weekend = [0, 6].includes(date.getDay());
+  const busy = (weekend ? 0.15 : 0.8) * (0.55 + 0.45 * Math.sin(day / 23)) + (day < 45 ? 0.35 : 0);
+  for (let k = 0; k < 4; k++) {
+    if (rnd() > busy * (1 - k * 0.2)) continue;
+    const [ws, file, asks] = pick(TOPICS);
+    const at = new Date(date);
+    at.setHours(pick([9, 9, 10, 10, 10, 11, 11, 14, 14, 15, 15, 15, 16, 17, 21]), Math.floor(rnd() * 60), 0, 0);
+    const turns = Array.from({ length: 1 + Math.floor(rnd() * 6) }, () => [pick(asks), pick(ENDS)]);
+    if (day < 28 && rnd() < 0.25) turns[turns.length - 1][1] = pick(['The API part is ready. Do you want me to update the mobile client too?', 'The API part is done.\n\n- [x] Endpoint\n- [ ] Migrate the old rows', 'First half done.\n\n- [x] Happy path\n- [ ] Cover the empty state with a test', 'Ready to try.\n\n- [x] Code\n- [ ] Update the README', 'I stopped before the cleanup.\n\n- [x] New version\n- [ ] Remove the old helper']);
+    const s = { ws, file, branch: 'main', ago: now - at.getTime(), auto: true, turns, model: pick(['claude-opus-4-6', 'claude-sonnet-4-6', 'claude-sonnet-4-6']) };
+    const tool = rnd();
+    if (tool < 0.22) codex.push({ ...s, model: 'gpt-5.1-codex-max' });
+    else if (tool < 0.5) copilot.push(s);
+    else claude.push(s);
+  }
+}
+
 let n = 0;
 for (const s of claude) {
   const id = uuid(++n);
@@ -107,7 +140,17 @@ for (const s of claude) {
     lines.push({ parentUuid: parent, isSidechain: false, type: 'user', message: { role: 'user', content: q }, uuid: u, timestamp: iso(t), cwd: s.ws, gitBranch: s.branch, sessionId: id });
     t += 60_000;
     const r = `a${i}`;
-    lines.push({ parentUuid: u, isSidechain: false, type: 'assistant', message: { model: s.model, role: 'assistant', content: [{ type: 'text', text: a }], usage: { input_tokens: 900 + i * 300, output_tokens: 250 } }, uuid: r, timestamp: iso(t), cwd: s.ws, gitBranch: s.branch, sessionId: id });
+    const usage = { input_tokens: s.auto ? 9000 + i * 5200 : 900 + i * 300, output_tokens: s.auto ? 1400 : 250 };
+    const say = (uuid, parentUuid, content, use) => lines.push({ parentUuid, isSidechain: false, type: 'assistant', message: { model: s.model, role: 'assistant', content, ...(use ? { usage } : {}) }, uuid, timestamp: iso(t), cwd: s.ws, gitBranch: s.branch, sessionId: id });
+    if (s.file) {
+      say(`c${i}`, u, [
+        { type: 'tool_use', id: `t${i}`, name: 'Edit', input: { file_path: `${s.ws}/${s.file}`, old_string: 'a', new_string: 'b' } },
+        { type: 'tool_use', id: `b${i}`, name: 'Bash', input: { command: 'npm test' } },
+      ]);
+      const failed = (n * 7 + i * 3) % 11 === 0;
+      lines.push({ parentUuid: `c${i}`, isSidechain: false, type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: `t${i}`, content: 'ok' }, { type: 'tool_result', tool_use_id: `b${i}`, is_error: failed, content: failed ? 'Exit code 1' : '14 passed' }] }, uuid: `x${i}`, timestamp: iso(t), cwd: s.ws, gitBranch: s.branch, sessionId: id });
+      say(r, `x${i}`, [{ type: 'text', text: a }], true);
+    } else say(r, u, [{ type: 'text', text: a }], true);
     t += 5 * 60_000;
     parent = r;
   });
@@ -140,4 +183,15 @@ for (const s of codex) {
 for (const [src, dst] of [['copilot', 'copilot'], ['continue', 'continue'], ['cline', 'cline']]) {
   fs.cpSync(path.join(root, 'test', 'fixtures', src), path.join(out, dst), { recursive: true });
 }
+copilot.forEach((s, i) => {
+  const dir = path.join(out, 'copilot', path.basename(s.ws));
+  fs.mkdirSync(path.join(dir, 'chatSessions'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'workspace.json'), JSON.stringify({ folder: `file://${s.ws}` }));
+  const id = `c0b11070-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  const start = now - s.ago;
+  fs.writeFileSync(path.join(dir, 'chatSessions', `${id}.json`), JSON.stringify({
+    version: 3, sessionId: id, creationDate: start,
+    requests: s.turns.map(([q, a], k) => ({ requestId: `r${k}`, timestamp: start + k * 240_000, modelId: 'copilot/gpt-5.1', message: { text: q }, response: [{ kind: 'textEditGroup', uri: { fsPath: `${s.ws}/${s.file}`, path: `${s.ws}/${s.file}` }, edits: [] }, { value: a }] })),
+  }));
+});
 console.log(`demo data: ${claude.length} Claude + ${codex.length} Codex sessions (+ fixtures) in ${out}`);

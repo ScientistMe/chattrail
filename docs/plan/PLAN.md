@@ -22,7 +22,8 @@ Riferimento: [requisiti](../../Requirements/requisiti-estensione-ai-sessions.md)
 | 4 Ricerca | FTS5 BM25 + operatori + regex; (4b) semantica | ✅ / 4b rimandata |
 | 5 Resume | ricette dichiarative, native/CLI Claude+Codex, Copilot new chat, clipboard, Context Pack euristico con budget e redazione, resume da turno, multi-sessione | ✅ (verifica manuale con i tool reali: vedi checklist in RELEASE.md) |
 | 6 (parziale) | Compattazione sessioni con `vscode.lm` + fallback euristico, continua dal riassunto, condivisione, archivio gzip | ✅ (v0.2.0) |
-| 6–12 | resto LLM (titoli, tag, classificazione), librerie, analytics, export avanzati, MCP/REST/@chattrail, altri adapter, KB/sync | ⏳ dopo la v0.1 |
+| 7–8 (parziale) | Dashboard d'uso, chat in sospeso, riepilogo, chat simili, storia AI dei file, libreria di prompt; resume nativo Copilot | ✅ (v0.3.0; resume delle sessioni agente da verificare) |
+| 6–12 | resto LLM (titoli, tag, classificazione), libreria di snippet, export avanzati, MCP/REST/@chattrail, altri adapter, KB/sync | ⏳ dopo la v0.1 |
 
 ## Scope della prima release (v0.1.0 "preview")
 Fasi 0–5 (senza ricerca semantica), sorgenti: Claude Code, Codex, Copilot Chat, Continue, Cline/Roo/Kilo.

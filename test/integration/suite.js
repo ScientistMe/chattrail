@@ -58,7 +58,9 @@ exports.run = async function run() {
   const sessionItemIn = (n, id) => kids(n).find((x) => x.type === 'session' && x.row.id === id);
 
   const failures = [];
+  const only = process.env.IT_ONLY ? new RegExp(process.env.IT_ONLY) : undefined; // quick loop while developing
   const step = async (name, fn) => {
+    if (only && !only.test(name) && !/^fixtures indexed/.test(name)) return;
     try {
       await fn();
       console.log('[it] ✓', name);
@@ -513,6 +515,93 @@ exports.run = async function run() {
   });
   await step('compress archive command runs', async () => {
     await exec('chattrail.compactArchive');
+  });
+
+  // ---- native resume of a Copilot chat (FR-RES-001) ----
+  const chatTab = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.label === 'Synthetic regex chat');
+  await step('Copilot chat: reopened by address, moved to the sidebar', async () => {
+    const id = 'eeee0000-0000-4000-8000-0000000000ee';
+    const dir = path.join(api._test.storageDir, 'chatSessions');
+    fs.mkdirSync(dir, { recursive: true });
+    const q = 'Explain this regex';
+    const file = path.join(dir, `${id}.jsonl`);
+    fs.writeFileSync(file, JSON.stringify({ kind: 0, v: {
+      version: 3, creationDate: Date.now(), customTitle: 'Synthetic regex chat', initialLocation: 'panel', responderUsername: 'GitHub Copilot', sessionId: id,
+      requests: [{ requestId: 'request_1', responseId: 'response_1', timestamp: Date.now(), message: { text: q, parts: [{ kind: 'text', text: q, range: { start: 0, endExclusive: q.length }, editorRange: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: q.length + 1 } }] },
+        variableData: { variables: [] }, response: [{ value: 'It matches digits.' }], result: { metadata: {} }, modelState: { value: 1, completedAt: Date.now() }, followups: [], contentReferences: [], codeCitations: [] }],
+    } }) + '\n');
+    await exec('chattrail.refresh');
+    const sid = 'copilot:' + id;
+    const row = await waitFor(() => store.get(sid), 'chat indexed');
+    const native = (r) => api._test.resume.options(r).find((o) => o.targetId === 'copilot-chat' && o.strategy === 'native');
+    assert.ok(native(row) && native(row).available, 'native resume offered: ' + JSON.stringify(native(row)));
+    assert.strictEqual(api._test.resume.bestOption(row).strategy, 'native');
+    const cfg = vscode.workspace.getConfiguration('chattrail');
+    await cfg.update('resume.copilotOpenIn', 'editor', vscode.ConfigurationTarget.Global);
+    await exec('chattrail.resume', sid);
+    await waitFor(chatTab, 'chat editor with the stored title');
+    assert.strictEqual(meta.get(sid).resumeHistory.at(-1).ok, true);
+    assert.strictEqual(meta.get(sid).resumeHistory.at(-1).strategy, 'native');
+    await cfg.update('resume.copilotOpenIn', undefined, vscode.ConfigurationTarget.Global);
+    await exec('chattrail.resume', sid);
+    await waitFor(() => !chatTab(), 'moved to the chat view');
+    await exec('chattrail.resume', sid); // already in the chat view
+    await waitFor(() => meta.get(sid).resumeHistory.length === 3, 'third resume recorded');
+    assert.ok(meta.get(sid).resumeHistory.every((h) => h.ok && h.strategy === 'native'), JSON.stringify(meta.get(sid).resumeHistory));
+    await waitFor(() => !chatTab(), 'still in the chat view');
+    // resume left by another window: only the window of that folder takes it
+    const resume = api._test.resume;
+    const opts = { targetId: 'copilot-chat', strategy: 'native' };
+    const other = path.join(path.dirname(api._test.storageDir), 'another-window');
+    resume.setPending({ sessionId: sid, opts, workspace: '/not/open/here', storageDir: other });
+    await resume.runPending();
+    assert.ok(resume.getPending(), 'left for the right window');
+    assert.strictEqual(meta.get(sid).resumeHistory.length, 3);
+    resume.setPending({ sessionId: sid, opts, workspace: process.env.CHATTRAIL_IT_WS, storageDir: api._test.storageDir });
+    await resume.runPending();
+    await waitFor(() => meta.get(sid).resumeHistory.length === 4, 'pending resume done');
+    assert.ok(meta.get(sid).resumeHistory.at(-1).ok);
+    assert.ok(!resume.getPending(), 'runs once');
+  });
+  await step('Copilot agent session: CLI can be switched off, unknown chats say why', async () => {
+    const row = { id: 'copilot-agent:x', source: 'copilot-agent', sourceFile: '/x', flags: { isArchivedOnly: false } };
+    const opts = () => api._test.resume.options(row);
+    assert.ok(/no chat/.test(opts().find((o) => o.targetId === 'copilot-chat' && o.strategy === 'native').reason));
+    assert.ok(opts().some((o) => o.targetId === 'copilot-cli'));
+    await vscode.workspace.getConfiguration('chattrail').update('resume.disabledTargets', ['copilot-cli'], vscode.ConfigurationTarget.Global);
+    assert.ok(!opts().some((o) => o.targetId === 'copilot-cli'));
+    await vscode.workspace.getConfiguration('chattrail').update('resume.disabledTargets', undefined, vscode.ConfigurationTarget.Global);
+  });
+
+  // ---- dashboard and companions: the webview asks, the host answers ----
+  await step('dashboard: overview figures match the library', async () => {
+    const panel = await exec('chattrail.openDashboard');
+    const m = await waitFor(() => panel.sent.get('overview'), 'webview asked for the overview');
+    assert.strictEqual(m.pending, 0, 'facts computed for every session');
+    assert.ok(m.data.totals.prompts > 0 && m.data.activity.buckets.length === 30, JSON.stringify(m.data.totals));
+  });
+  await step('dashboard: unfinished, recap, similar, file history', async () => {
+    let p = await exec('chattrail.showUnfinished');
+    assert.ok((await waitFor(() => p.sent.get('unfinished'), 'unfinished')).items);
+    p = await exec('chattrail.recap', 'week');
+    assert.ok((await waitFor(() => p.sent.get('recap'), 'recap')).data.sessions > 0);
+    await exec('chattrail.recap', 'week', 'copy');
+    assert.ok((await vscode.env.clipboard.readText()).startsWith('# This week'));
+    p = await exec('chattrail.findSimilar', A);
+    const sim = await waitFor(() => p.sent.get('similar'), 'similar');
+    assert.ok(sim.items.every((i) => i.id !== A), 'the session itself is not listed');
+    const edited = api._test.repo.allFiles()[0];
+    assert.ok(edited, 'a fixture edits a file');
+    p = await exec('chattrail.fileHistory', vscode.Uri.file(edited.path));
+    const f = await waitFor(() => p.sent.get('file'), 'file history');
+    assert.ok(f.items.some((i) => i.id === edited.sessionId), JSON.stringify(f));
+  });
+  await step('prompt library: save, use, count, in the metadata export', async () => {
+    const id = await exec('chattrail.savePrompt', 'Review the diff for race conditions');
+    await exec('chattrail.usePrompt', id, 'copy');
+    assert.strictEqual(await vscode.env.clipboard.readText(), 'Review the diff for race conditions');
+    assert.strictEqual(meta.getPrompts()[0].uses, 1);
+    assert.strictEqual(meta.exportData().prompts.length, 1);
   });
 
   if (failures.length) throw new Error(`${failures.length} integration step(s) failed: ${failures.join(' | ')}`);

@@ -150,6 +150,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
       store.reload();
       tree.refreshData();
       ReaderPanel.refreshAll();
+      void resume.runPending(); // a resume left for this window by another one
     }
     lastDataVersion = v;
     if (lock && !lock.leader && lock.tryAcquire()) void reindex(); // leader went away
@@ -203,6 +204,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
   // background work after activation
   setTimeout(() => {
     setupWatchers();
+    void resume.runPending();
     void reindex().then(() => {
       indexer.pruneArchive(config.archiveMaxAgeDays, config.archiveMaxSizeMB);
       resume.cleanupPacks();
@@ -223,7 +225,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     search: (q) => search.search(q),
     onDidIndexSession: onIndexed.event,
     // internals for the integration suite only (never part of the public API contract)
-    ...(process.env.CHATTRAIL_TEST === '1' ? { _test: { tree, view, meta, store, repo, searchPanel } } : {}),
+    ...(process.env.CHATTRAIL_TEST === '1' ? { _test: { tree, view, meta, store, repo, searchPanel, resume, storageDir: ctx.storageUri && path.dirname(ctx.storageUri.fsPath) } } : {}),
   } as ChatTrailApi;
 }
 

@@ -18,6 +18,14 @@ CMDS = [
  ("chattrail.toggleScope","$(globe)","Toggle Scope (Workspace / All)","Cambia ambito (workspace / tutte)"),
  ("chattrail.refresh","$(refresh)","Refresh","Aggiorna"),
  ("chattrail.rebuildIndex",None,"Rebuild Index","Ricostruisci indice"),
+ ("chattrail.openDashboard","$(graph)","Open Dashboard","Apri dashboard"),
+ ("chattrail.showUnfinished","$(debug-pause)","Unfinished Chats","Chat in sospeso"),
+ ("chattrail.recap","$(calendar)","Recap (Stand-up)","Riepilogo (stand-up)"),
+ ("chattrail.findSimilar","$(lightbulb)","Find Similar Chats…","Trova chat simili…"),
+ ("chattrail.fileHistory","$(history)","AI History of This File","Storia AI di questo file"),
+ ("chattrail.openPrompts","$(library)","Prompt Library","Libreria di prompt"),
+ ("chattrail.usePrompt",None,"Use a Prompt…","Usa un prompt…"),
+ ("chattrail.savePrompt",None,"Save Selection as Prompt","Salva la selezione come prompt"),
  ("chattrail.openSession","$(book)","Open Session…","Apri sessione…"),
  ("chattrail.resume","$(play)","Resume Session","Riprendi sessione"),
  ("chattrail.resumeWith","$(debug-alt)","Resume With…","Riprendi con…"),
@@ -80,6 +88,12 @@ SETTINGS = [
  ("activeSessionWindowMinutes","number",120,"A session updated within this window is 'active'.","Una sessione aggiornata entro questa finestra è 'attiva'.",None),
  ("workItemPattern","string","","Regex for work items (e.g. `[A-Z]+-\\d+`).","Regex per i work item (es. `[A-Z]+-\\d+`).",None),
  ("resume.strategyOrder","array",["native","cli","newChatWithContext","clipboard"],"Order in which resume strategies are tried.","Ordine di prova delle strategie di resume.",None),
+ ("resume.disabledTargets","array",[],"Resume targets never offered, by recipe id. Example: `[\"copilot-cli\"]` where the Copilot CLI is not allowed.","Destinazioni di ripresa da non proporre mai, per id della ricetta. Esempio: `[\"copilot-cli\"]` dove la Copilot CLI non è permessa.",None),
+ ("resume.copilotOpenIn","string","sidebar","Where a resumed Copilot chat opens: the chat `sidebar` or an `editor` tab.","Dove si apre una chat Copilot ripresa: nella `sidebar` della chat o in una scheda `editor`.",["sidebar","editor"]),
+ ("unfinished.maxAgeDays","number",30,"Unfinished chats: ignore chats older than N days (0 = no limit).","Chat in sospeso: ignora le chat più vecchie di N giorni (0 = nessun limite).",None),
+ ("similar.notify","boolean",False,"When you start a chat about something you already discussed, show a notification that points to the older chat.","Quando inizi una chat su un argomento già affrontato, mostra una notifica con la chat precedente.",None),
+ ("costs.prices","object",{},"Prices per million tokens, used to estimate costs in the dashboard. The key is a model name or part of it. Example: `{\"Opus\": {\"input\": 5, \"output\": 25}}`. No price is built in.","Prezzi per milione di token, usati per stimare i costi nella dashboard. La chiave è il nome del modello o una sua parte. Esempio: `{\"Opus\": {\"input\": 5, \"output\": 25}}`. Nessun prezzo è preimpostato.",None),
+ ("costs.currency","string","$","Currency symbol for estimated costs.","Simbolo di valuta per i costi stimati.",None),
  ("resume.autoSend","boolean",False,"Never used for now: prompts are always left for you to send.","Per ora non usato: il prompt resta sempre da inviare.",None),
  ("resume.previewPack","string","cross-tool","Preview the Context Pack before sending.","Anteprima del Context Pack prima dell'invio.",["always","cross-tool","never"]),
  ("llm.model","string","","AI model for session summaries, as `vendor/id` (set it with **ChatTrail: Choose AI Model…**). Empty: ask on first use. `none`: never send content to a model, use the local summary.","Modello AI per i riassunti delle sessioni, come `vendor/id` (impostalo con **ChatTrail: Scegli modello AI…**). Vuoto: chiedi al primo uso. `none`: non inviare mai contenuti a un modello, usa il riassunto locale.",None),
@@ -126,7 +140,7 @@ S = "viewItem =~ /^session/"
 item_ctx = [
  ("chattrail.resume","inline@1",S), ("chattrail.toggleFavorite","inline@2","viewItem =~ /^session(?!.*;fav)/"), ("chattrail.unfavorite","inline@2",S+" && viewItem =~ /;fav/"),
  ("chattrail.resume","1_resume@1",S), ("chattrail.resumeWith","1_resume@2",S), ("chattrail.resumeFromTurn","1_resume@3",S), ("chattrail.copyResumeCommand","1_resume@4",S+" && viewItem =~ /;cli/"),
- ("chattrail.openSession","2_open@1",S), ("chattrail.revealSource","2_open@2",S),
+ ("chattrail.openSession","2_open@1",S), ("chattrail.findSimilar","2_open@3",S), ("chattrail.revealSource","2_open@2",S),
  ("chattrail.toggleFavorite","3_mark@1",S), ("chattrail.togglePin","3_mark@2",S), ("chattrail.setStatus","3_mark@3",S), ("chattrail.setColor","3_mark@4",S),
  ("chattrail.addTag","4_org@1",S), ("chattrail.removeTag","4_org@2",S), ("chattrail.moveToFolder","4_org@3",S), ("chattrail.linkSession","4_org@4",S),
  ("chattrail.editDescription","4_org@5",S), ("chattrail.rename","4_org@6",S), ("chattrail.regenerateTitle","4_org@7",S),
@@ -139,9 +153,10 @@ item_ctx = [
 ]
 V = "view == chattrail.sessions"
 title = [
- ("chattrail.search","navigation@1",V), ("chattrail.clearFilters","navigation@3",V+" && chattrail.filtered"),
+ ("chattrail.search","navigation@1",V), ("chattrail.openDashboard","navigation@2",V), ("chattrail.clearFilters","navigation@3",V+" && chattrail.filtered"),
  ("chattrail.createFolder","navigation@5",V), ("chattrail.toggleScope","navigation@6",V),
  ("chattrail.configureSort","1_view@1",V), ("chattrail.groupBy","1_view@0",V), ("chattrail.quickFilter","1_view@5",V), ("chattrail.quickSearch","1_view@6",V), ("chattrail.refresh","1_view@2",V), ("chattrail.filterContains","1_view@3",V), ("chattrail.saveSmartFolder","1_view@4",V),
+ ("chattrail.showUnfinished","1_insight@1",V), ("chattrail.recap","1_insight@2",V), ("chattrail.findSimilar","1_insight@3",V), ("chattrail.openPrompts","1_insight@4",V),
  ("chattrail.manageTags","2_org@1",V), ("chattrail.goToFavorite","2_org@2",V), ("chattrail.searchAnnotations","2_org@3",V),
  ("chattrail.exportMetadata","3_data@1",V), ("chattrail.importMetadata","3_data@2",V), ("chattrail.archiveStats","3_data@3",V),
  ("chattrail.detectSources","4_maint@1",V), ("chattrail.rebuildIndex","4_maint@2",V), ("chattrail.showOutput","4_maint@3",V),
@@ -152,14 +167,14 @@ en.update({"view.container":"ChatTrail","view.sessions":"Sessions","view.search"
   "walk.s2":"Tag and organize","walk.s2d":"Add tags, folders, favorites and notes.\n[Manage tags](command:chattrail.manageTags)",
   "walk.s3":"Resume anywhere","walk.s3d":"Reopen a session in its own tool, or continue it in another assistant with a Context Pack.\n[Resume a session](command:chattrail.resume)",
   "walk.s4":"Search everything","walk.s4d":"Full-text search across all tools and projects.\n[Search](command:chattrail.search)",
-  "ext.desc":"Search, organize and resume every AI coding chat in one sidebar: Claude Code, Codex, Copilot Chat, Continue, Cline. Live full-text search, tags, folders, favorites and one-click resume in any assistant. Local and read-only."})
+  "ext.desc":"Search, organize and resume every AI coding chat in one sidebar: Claude Code, Codex, Copilot Chat, Continue, Cline. Live search, tags, folders, usage dashboard, stand-up recap and one-click resume in any assistant. Local and read-only."})
 it.update({"view.container":"ChatTrail","view.sessions":"Sessioni","view.search":"Cerca e filtra","welcome.empty":"Nessuna sessione AI trovata.\n[Rileva sorgenti](command:chattrail.detectSources)\n[Apri impostazioni](command:workbench.action.openSettings?%5B%22chattrail.sources%22%5D)",
   "walk.title":"Inizia con ChatTrail","walk.desc":"Trova, organizza e riprendi ogni chat AI.",
   "walk.s1":"Le tue sessioni","walk.s1d":"ChatTrail indicizza automaticamente le sessioni di Claude Code, Codex, Copilot Chat, Continue e Cline.\n[Mostra sessioni](command:chattrail.sessions.focus)",
   "walk.s2":"Tagga e organizza","walk.s2d":"Aggiungi tag, cartelle, preferiti e note.\n[Gestisci tag](command:chattrail.manageTags)",
   "walk.s3":"Riprendi ovunque","walk.s3d":"Riapri una sessione nel suo tool o continuala in un altro assistente con un Context Pack.\n[Riprendi una sessione](command:chattrail.resume)",
   "walk.s4":"Cerca tutto","walk.s4d":"Ricerca full-text su tutti i tool e progetti.\n[Cerca](command:chattrail.search)",
-  "ext.desc":"Cerca, organizza e riprendi ogni chat AI di programmazione da un'unica sidebar: Claude Code, Codex, Copilot Chat, Continue, Cline. Ricerca full-text live, tag, cartelle, preferiti e ripresa con un clic in qualsiasi assistente. Locale e in sola lettura."})
+  "ext.desc":"Cerca, organizza e riprendi ogni chat AI di programmazione da un'unica sidebar: Claude Code, Codex, Copilot Chat, Continue, Cline. Ricerca live, tag, cartelle, dashboard d'uso, riepilogo per lo stand-up e ripresa con un clic in qualsiasi assistente. Locale e in sola lettura."})
 
 pkg_path = root/"package.json"
 base = json.loads(pkg_path.read_text()) if pkg_path.exists() else {}
@@ -183,6 +198,9 @@ pkg = {
   "menus":{
     "view/title":[{"command":c,"group":g,"when":w} for c,g,w in title],
     "view/item/context":[{"command":c,"group":g,"when":V+" && "+w} for c,g,w in item_ctx],
+    "explorer/context":[{"command":"chattrail.fileHistory","group":"4_timeline@9","when":"resourceScheme == file && !explorerResourceIsFolder"}],
+    "editor/title/context":[{"command":"chattrail.fileHistory","group":"4_timeline@9","when":"resourceScheme == file"}],
+    "editor/context":[{"command":"chattrail.fileHistory","group":"z_chattrail@1","when":"resourceScheme == file"},{"command":"chattrail.findSimilar","group":"z_chattrail@2","when":"editorHasSelection"},{"command":"chattrail.savePrompt","group":"z_chattrail@3","when":"editorHasSelection"}],
     "commandPalette":[{"command":c,"when":"false"} for c in sorted(HIDDEN)],
   },
   "keybindings":[{"command":"chattrail.resume","key":"ctrl+alt+r","mac":"cmd+alt+r","when":"focusedView == chattrail.sessions"},

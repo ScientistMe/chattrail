@@ -19,6 +19,9 @@ fs.mkdirSync(wsDir, { recursive: true });
 const wsSlug = wsDir.replace(/[^A-Za-z0-9]/g, '-');
 fs.mkdirSync(path.join(claudeDir, 'projects', wsSlug), { recursive: true });
 const wsId = '99999999-aaaa-bbbb-cccc-000000000009';
+// Copilot chats live in this profile's own workspace storage, like in real life (native resume needs it)
+const wsStorage = path.join(userDir, 'User', 'workspaceStorage');
+fs.cpSync(path.join(fx, 'copilot'), wsStorage, { recursive: true });
 const now = new Date().toISOString();
 fs.writeFileSync(path.join(claudeDir, 'projects', wsSlug, `${wsId}.jsonl`), [
   { parentUuid: null, isSidechain: false, type: 'user', message: { role: 'user', content: 'Workspace scoped question about the parser' }, uuid: 'w1', timestamp: now, cwd: wsDir, sessionId: wsId },
@@ -26,7 +29,7 @@ fs.writeFileSync(path.join(claudeDir, 'projects', wsSlug, `${wsId}.jsonl`), [
 ].map((x) => JSON.stringify(x)).join('\n') + '\n');
 fs.writeFileSync(path.join(userDir, 'User', 'settings.json'), JSON.stringify({
   'chattrail.scope': 'all',
-  'chattrail.sources.copilot.path': path.join(fx, 'copilot'),
+  'chattrail.sources.copilot.path': wsStorage,
   'chattrail.sources.continue.path': path.join(fx, 'continue', 'sessions'),
   'chattrail.sources.cline.path': path.join(fx, 'cline', 'tasks'),
   'chattrail.sources.roo.enabled': false,
@@ -40,5 +43,5 @@ await runTests({
   extensionDevelopmentPath: root,
   extensionTestsPath: path.join(root, 'test', 'integration', 'suite.js'),
   launchArgs: [wsDir, '--user-data-dir', userDir, '--extensions-dir', path.join(tmp, 'ext'), '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes'],
-  extensionTestsEnv: { CHATTRAIL_TEST: '1', CHATTRAIL_IT_WS: wsDir, CLAUDE_CONFIG_DIR: claudeDir, CODEX_HOME: path.join(fx, 'codex'), CHATTRAIL_HOME: tmp },
+  extensionTestsEnv: { ...(process.env.IT_ONLY ? { IT_ONLY: process.env.IT_ONLY } : {}), CHATTRAIL_TEST: '1', CHATTRAIL_IT_WS: wsDir, CLAUDE_CONFIG_DIR: claudeDir, CODEX_HOME: path.join(fx, 'codex'), CHATTRAIL_HOME: tmp },
 });

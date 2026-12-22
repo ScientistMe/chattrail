@@ -102,13 +102,18 @@ export interface AgentRow {
  * chat and one session are that close.
  */
 export function matchHostTitles(rows: AgentRow[], chats: Map<string, HostChat>, links = new Map<string, string>()): Map<string, string> {
+  return new Map([...matchHostChats(rows, chats, links)].map(([id, vid]) => [id, chats.get(vid)!.title]));
+}
+
+/** Session id → VS Code's id of the same chat (its title and, to reopen it, its address). */
+export function matchHostChats(rows: AgentRow[], chats: Map<string, HostChat>, links = new Map<string, string>()): Map<string, string> {
   const out = new Map<string, string>();
   const usedChats = new Set<string>();
   // 1. direct: VS Code's per-chat database names the CLI session
   for (const r of rows) {
     const chat = links.get(r.id.replace(/^copilot-agent:/, '').toLowerCase());
     if (!chat || !chats.has(chat) || usedChats.has(chat)) continue;
-    out.set(r.id, chats.get(chat)!.title);
+    out.set(r.id, chat);
     usedChats.add(chat);
   }
   const byChat = new Map<string, { row: string; n: number; tie: boolean }>();
@@ -123,7 +128,7 @@ export function matchHostTitles(rows: AgentRow[], chats: Map<string, HostChat>, 
   }
   for (const [chat, m] of byChat) {
     if (m.tie || usedChats.has(chat)) continue;
-    out.set(m.row, chats.get(chat)!.title);
+    out.set(m.row, chat);
     usedChats.add(chat);
   }
   // creation time, for sessions whose prompts mention no known chat
@@ -134,9 +139,9 @@ export function matchHostTitles(rows: AgentRow[], chats: Map<string, HostChat>, 
     const t = Date.parse(r.createdAt);
     const cs = freeChats.filter(([, c]) => near(t, c));
     if (cs.length !== 1) continue;
-    const [, c] = cs[0]!;
+    const [vid, c] = cs[0]!;
     if (freeRows.filter((o) => near(Date.parse(o.createdAt), c)).length !== 1) continue;
-    out.set(r.id, c.title);
+    out.set(r.id, vid);
   }
   return out;
 }

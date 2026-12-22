@@ -5,12 +5,13 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { config, type Strategy } from '../core/config';
 import { Logger } from '../core/logger';
-import { type NormalizedSession, sourceLabel } from '../core/model';
+import { type NormalizedSession, type SessionRow, sourceLabel } from '../core/model';
 import { newId, samePath } from '../core/util';
 import type { Indexer } from '../indexer/indexer';
 import type { MetadataService } from '../services/metadataService';
 import type { Repository } from '../storage/repository';
 import { buildContextPack, type PackInput, type PackStrings } from './contextPack';
+import { chatAddress, type ChatAddress } from './vscodeChat';
 import { commandLine, mergeRecipes, type Recipe, type ShellKind, substitute, type Vars } from './recipes';
 
 const log = new Logger('resume');
@@ -43,9 +44,18 @@ interface PendingResume {
   opts: ResumeOptions;
   workspace: string;
   expires: number;
+  /** VS Code workspace storage folder the target window must have ('' = window without a folder) */
+  storageDir?: string;
+  /** editor that asked: the DB may be shared between VS Code, Cursor… */
+  app: string;
 }
+const PENDING = 'resume.pending';
 
 const BUILTIN_BINARIES = new Set(['claude', 'codex', 'gemini', 'aider', 'cursor-agent', 'cline', 'q', 'copilot']);
+
+const KNOWN_INPUTS = [
+  vscode.TabInputText, vscode.TabInputTextDiff, vscode.TabInputCustom, vscode.TabInputWebview, vscode.TabInputNotebook, vscode.TabInputNotebookDiff, vscode.TabInputTerminal,
+];
 
 export function packStrings(): PackStrings {
   return {
@@ -79,6 +89,28 @@ export class ResumeService {
 
   recipes(): Record<string, Recipe> {
     return mergeRecipes(config.recipes);
+  }
+
+  // ---------- chats stored by VS Code (Copilot Chat) ----------
+  private get userDir(): string {
+    return path.dirname(path.dirname(this.ctx.globalStorageUri.fsPath));
+  }
+  /** Workspace storage folder of this window; undefined without an open folder. */
+  private get storageDir(): string | undefined {
+    return this.ctx.storageUri && vscode.workspace.workspaceFolders?.length ? path.dirname(this.ctx.storageUri.fsPath) : undefined;
+  }
+  private lookupChat(s: { id?: string }): { address?: ChatAddress; reason?: string } {
+    // tree rows are complete already: no query per row
+    const row = 'sourceFile' in s ? (s as SessionRow) : s.id ? this.repo.getRow(s.id) : undefined;
+    if (!row) return { reason: t('Session not found') };
+    const r = chatAddress(row, this.userDir, this.indexer.hostChatId(row.id));
+    if ('address' in r) return { address: r.address };
+    return { reason: r.problem === 'otherEditor' ? t('This chat was made in another editor or profile folder') : t('VS Code has no chat for this session (it was started from a terminal)') };
+  }
+  /** true when the chat can be loaded by this window as it is */
+  private chatIsHere(a: ChatAddress): boolean {
+    if (a.emptyWindow) return !vscode.workspace.workspaceFolders?.length;
+    return !a.storageDir || (!!this.storageDir && samePath(a.storageDir, this.storageDir));
   }
 
   // ---------- detection (FR-RES-003) ----------
@@ -122,10 +154,12 @@ export class ResumeService {
   }
 
   /** All target/strategy combinations for a session, available or not (FR-RES-002). */
-  options(s: NormalizedSession | { source: string; flags: { isArchivedOnly: boolean }; workspace?: { path: string } }): TargetOption[] {
+  options(s: NormalizedSession | { id?: string; source: string; flags: { isArchivedOnly: boolean }; workspace?: { path: string } }): TargetOption[] {
     const out: TargetOption[] = [];
     const trusted = vscode.workspace.isTrusted;
+    const off = new Set(config.disabledTargets);
     for (const [id, r] of Object.entries(this.recipes())) {
+      if (off.has(id)) continue;
       const same = r.sources.includes(s.source);
       const extOk = this.extInstalled(r.requiresExtension);
       const bin = r.binary ? this.findBinary(r.binary) : undefined;
@@ -133,6 +167,10 @@ export class ResumeService {
       const binReason = r.binary ? t('CLI `{0}` not found in PATH (set chattrail.resume.cliPaths)', r.binary[0]!) : undefined;
       if (same && r.native) {
         const reason = s.flags.isArchivedOnly ? t('The original session was deleted by the tool (archived copy only)') : !extOk ? extReason : undefined;
+        out.push({ targetId: id, strategy: 'native', label: t('{0} — reopen this session', r.label), group: 'same', available: !reason, reason });
+      }
+      if (same && r.nativeChat) {
+        const reason = s.flags.isArchivedOnly ? t('The original session was deleted by the tool (archived copy only)') : this.lookupChat(s).reason; // VS Code itself opens it: no extension needed
         out.push({ targetId: id, strategy: 'native', label: t('{0} — reopen this session', r.label), group: 'same', available: !reason, reason });
       }
       if (same && r.cli) {
@@ -238,8 +276,16 @@ export class ResumeService {
     } else chosen = this.bestOption(session);
     if (!chosen) return;
 
+    // Copilot Chat loads a chat only in the window of the workspace it belongs to
+    const addr = chosen.strategy === 'native' && this.recipes()[chosen.targetId]?.nativeChat ? this.lookupChat(row).address : undefined;
+    if (addr && !this.chatIsHere(addr)) {
+      if (await this.openChatWindow(sessionId, chosen, o, addr, row.workspace)) return;
+      await this.execute(sessionId, chosen, o, all); // folder gone: the next strategy takes over
+      return;
+    }
+
     // FR-RES-004: correct working folder for native/cli
-    if ((chosen.strategy === 'native' || chosen.strategy === 'cli') && row.workspace?.path) {
+    if (!addr?.storageDir && !addr?.emptyWindow && (chosen.strategy === 'native' || chosen.strategy === 'cli') && row.workspace?.path) {
       const open = vscode.workspace.workspaceFolders?.map((f) => f.uri.fsPath) ?? [];
       if (!open.some((p) => samePath(p, row.workspace!.path)) && fs.existsSync(row.workspace.path)) {
         const here = t('Open here');
@@ -252,8 +298,7 @@ export class ResumeService {
         );
         if (!pick) return;
         if (pick === win) {
-          const pending: PendingResume = { sessionId, opts: { ...o, targetId: chosen.targetId, strategy: chosen.strategy }, workspace: row.workspace.path, expires: Date.now() + 120_000 };
-          await this.ctx.globalState.update('chattrail.pendingResume', pending);
+          this.setPending({ sessionId, opts: { ...o, targetId: chosen.targetId, strategy: chosen.strategy }, workspace: row.workspace.path });
           await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(row.workspace.path), { forceNewWindow: true });
           return;
         }
@@ -264,21 +309,85 @@ export class ResumeService {
 
   /** Called on activation: run a resume scheduled by a previous window (FR-RES-004). */
   async runPending(): Promise<void> {
-    const p = this.ctx.globalState.get<PendingResume>('chattrail.pendingResume');
-    if (!p) return;
+    // in the shared DB, not in globalState: the folder may already be open in a window that is only brought to front
+    const p = this.getPending();
+    if (!p || p.app !== vscode.env.appName) return;
     const open = vscode.workspace.workspaceFolders?.map((f) => f.uri.fsPath) ?? [];
     if (p.expires < Date.now()) {
-      await this.ctx.globalState.update('chattrail.pendingResume', undefined);
+      this.repo.setKv(PENDING, '');
       return;
     }
-    if (!open.some((x) => samePath(x, p.workspace))) return;
-    await this.ctx.globalState.update('chattrail.pendingResume', undefined);
+    const wsFile = vscode.workspace.workspaceFile?.fsPath;
+    const mine =
+      p.storageDir === ''
+        ? !open.length
+        : open.some((x) => samePath(x, p.workspace)) || (!!wsFile && samePath(wsFile, p.workspace)) || (!!p.storageDir && !!this.storageDir && samePath(p.storageDir, this.storageDir));
+    if (!mine) return;
+    this.repo.setKv(PENDING, '');
     const all = this.options(this.repo.getRow(p.sessionId) ?? { source: '', flags: { isArchivedOnly: false } });
     const chosen = all.find((x) => x.targetId === p.opts.targetId && x.strategy === p.opts.strategy);
     if (chosen) await this.execute(p.sessionId, chosen, p.opts, all);
   }
 
-  async pickTarget(session: { source: string; flags: { isArchivedOnly: boolean } }, contextOnly = false): Promise<TargetOption | undefined> {
+  private setPending(p: Omit<PendingResume, 'expires' | 'app'>): void {
+    this.repo.setKv(PENDING, JSON.stringify({ ...p, app: vscode.env.appName, expires: Date.now() + 120_000 } satisfies PendingResume));
+  }
+  private getPending(): PendingResume | undefined {
+    try {
+      return JSON.parse(this.repo.getKv(PENDING) || 'null') ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Opens the window a stored chat belongs to and leaves the resume to it. False when that is not possible. */
+  private async openChatWindow(sessionId: string, chosen: TargetOption, o: ResumeOptions, a: ChatAddress, ws?: { path: string; name: string }): Promise<boolean> {
+    const opts = { ...o, targetId: chosen.targetId, strategy: chosen.strategy };
+    if (!a.emptyWindow && (!ws || !fs.existsSync(ws.path))) return false;
+    // the same folder is open but with another storage (e.g. it was moved): VS Code cannot see the chat from here
+    if (!a.emptyWindow && vscode.workspace.workspaceFolders?.some((f) => samePath(f.uri.fsPath, ws!.path))) return false;
+    const win = t('Open the folder in a new window and resume');
+    const here = t('Open it in this window and resume');
+    const pick = a.emptyWindow
+      ? await vscode.window.showInformationMessage(t('This chat was made in a window without a folder.'), { modal: true }, t('Open an empty window and resume'))
+      : await vscode.window.showInformationMessage(t('This chat belongs to "{0}". VS Code can only reopen it there.', ws!.name), { modal: true }, win, here);
+    if (!pick) return true; // cancelled
+    this.setPending({ sessionId, opts, workspace: ws?.path ?? '', storageDir: a.emptyWindow ? '' : a.storageDir });
+    if (a.emptyWindow) await vscode.commands.executeCommand('vscode.newWindow');
+    else await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(ws!.path), { forceNewWindow: pick === win, forceReuseWindow: pick === here });
+    return true;
+  }
+
+  /** Reopens a chat stored by VS Code by its address. The chat's file is only read by VS Code, never touched here. */
+  private async openStoredChat(sessionId: string): Promise<boolean> {
+    const row = this.repo.getRow(sessionId);
+    const a = row && this.lookupChat(row).address;
+    if (!a || !row || !this.chatIsHere(a) || !fs.existsSync(row.sourceFile)) return false;
+    await vscode.commands.executeCommand('vscode.open', vscode.Uri.from({ scheme: a.scheme, authority: a.authority, path: a.path }));
+    // a chat editor has an input type extensions do not know; an address VS Code cannot open gives a text editor or nothing
+    const isChat = () => {
+      const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      return !!tab && !KNOWN_INPUTS.some((k) => tab.input instanceof k);
+    };
+    for (let i = 0; i < 40 && !isChat(); i++) await new Promise((r) => setTimeout(r, 100));
+    if (!isChat()) {
+      const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      if (tab?.input instanceof vscode.TabInputText && tab.input.uri.scheme === a.scheme) await vscode.window.tabGroups.close(tab);
+      log.warn('VS Code did not open the chat', { scheme: a.scheme });
+      return false;
+    }
+    if (config.copilotOpenIn === 'sidebar') {
+      try {
+        await vscode.commands.executeCommand('workbench.action.chat.openInSidebar');
+      } catch (e) {
+        log.info('chat left in the editor', { error: (e as Error).message });
+      }
+    }
+    log.info('stored chat opened', { scheme: a.scheme });
+    return true;
+  }
+
+  async pickTarget(session: { id?: string; source: string; flags: { isArchivedOnly: boolean } }, contextOnly = false): Promise<TargetOption | undefined> {
     const all = this.options(session).filter((o) => !contextOnly || o.strategy === 'newChatWithContext' || o.strategy === 'clipboard');
     const groups: [TargetOption['group'], string][] = [
       ['same', t('Same tool')],
@@ -357,6 +466,7 @@ export class ResumeService {
   private async run(sessionId: string, opt: TargetOption, o: ResumeOptions): Promise<boolean | 'cancelled'> {
     const row = this.repo.getRow(sessionId)!;
     const recipe = this.recipes()[opt.targetId];
+    if (opt.strategy === 'native' && recipe?.nativeChat) return this.openStoredChat(sessionId);
     if (opt.strategy === 'native' && recipe?.native) {
       const spec = substitute(recipe.native, this.vars(row));
       const args = spec.args.map((a) => (a === '' ? undefined : a));
@@ -454,7 +564,8 @@ export class ResumeService {
   copyCommand(sessionId: string): string | undefined {
     const row = this.repo.getRow(sessionId);
     if (!row) return undefined;
-    for (const r of Object.values(this.recipes())) {
+    for (const [id, r] of Object.entries(this.recipes())) {
+      if (config.disabledTargets.includes(id)) continue;
       if (!r.sources.includes(row.source) || !r.cli || !r.binary) continue;
       const spec = substitute(r.cli, this.vars(row));
       return commandLine(r.binary[0]!, spec.args, spec.cwd, this.shellKind());

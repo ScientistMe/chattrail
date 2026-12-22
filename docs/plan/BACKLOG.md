@@ -139,3 +139,11 @@ Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunt
 ## Fasi successive (dopo v0.1)
 - ⏳ Fase 6 LLM (vscode.lm, Ollama) · Fase 7 librerie prompt/codice, Agent Activity, storico per file (status bar/CodeLens) · Fase 8 analytics · Fase 9 export HTML/Obsidian/Notion, Combine · Fase 10 MCP/@chattrail/REST · Fase 11 Cursor/Windsurf/Aider/Gemini/… · Fase 12 KB/sync
 - ⏳ Highlight sintassi nel reader · Confronta sessioni · Walkthrough con media dedicati
+
+## Proposte 2026-12-22 (approvate, v0.3.0)
+
+- ✅ **Resume nativo Copilot Chat** (`copilot`): `vscode.open` su `vscode-chat-session://local/<base64url(sessionId)>`, poi `workbench.action.chat.openInSidebar`. Provato su VS Code 1.130 isolato con una chat sintetica: si apre col suo titolo e passa nella sidebar, senza scritture di ChatTrail (NFR-SEC-001). Id inesistente ⇒ VS Code apre una chat vuota senza errore: controllare prima che il file esista. La chat si carica solo dal workspace a cui appartiene ⇒ aprire prima quella cartella.
+- 🔶 **Resume nativo sessioni agente Copilot** (`copilot-agent`): stesso metodo con `agent-host-copilotcli:/<vscodeId>` (id già ricavato per i titoli). Implementato, **non provato**: serve una verifica sulla macchina dell'utente. La CLI resta solo come ripiego.
+- ✅ **Dashboard d'uso** (FR-AN-001/002/004/005), con costi stimati solo sui prezzi inseriti dall'utente.
+- ✅ Altre idee: riepilogo giornaliero/settimanale, "chat già fatta" (sessioni simili), chat rimaste in sospeso, storico AI per file, libreria di prompt.
+- ⏳ Da verificare: invio di un nuovo messaggio in una chat Copilot riaperta (nel profilo di prova Copilot non ha l'accesso).

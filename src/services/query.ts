@@ -32,7 +32,7 @@ export interface ParsedQuery {
   role?: 'user' | 'assistant';
 }
 
-const STOP = new Set(
+export const STOP = new Set(
   ('a an and are as at be by for from how i in is it of on or that the this to was what with ' +
     'il lo la i gli le un uno una di da in con su per tra fra e o che come non mi ti si ci del della dei delle al alla è sono')
     .split(' '),

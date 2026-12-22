@@ -1,5 +1,6 @@
-import type { Folder, NormalizedSession, SessionMetadata, SessionRow, SourceId, Turn } from '../core/model';
+import type { Folder, NormalizedSession, SavedPrompt, SessionMetadata, SessionRow, SourceId, Turn } from '../core/model';
 import { emptyMetadata } from '../core/model';
+import { FACTS_VERSION, factsOf, type SessionFacts } from '../services/facts';
 import type { Row, SqlDriver } from './sqlDriver';
 
 const FLAG_BITS = ['isCompacted', 'isInterrupted', 'isArchivedOnly', 'hasWarnings', 'promptsOnly'] as const;
@@ -89,7 +90,68 @@ export class Repository {
         ins.run(sess.id, t.index, t.label, t.role, t.timestamp ?? null, t.model ?? null,
           searchTextOf(t), JSON.stringify(t.parts), t.sourceTurnId ?? null);
       }
+      this.writeFacts(sess);
     });
+  }
+
+  // ---------- facts & edited files (dashboard, file history) ----------
+  private writeFacts(sess: NormalizedSession): void {
+    const { facts, files } = factsOf(sess);
+    this.db.prepare('INSERT OR REPLACE INTO session_facts (session_id, v, json) VALUES (?,?,?)').run(sess.id, facts.v, JSON.stringify(facts));
+    this.db.prepare('DELETE FROM session_files WHERE session_id = ?').run(sess.id);
+    const ins = this.db.prepare('INSERT OR REPLACE INTO session_files (session_id, key, path, edits, last_turn) VALUES (?,?,?,?,?)');
+    for (const f of files) ins.run(sess.id, fileKey(f.path), f.path, f.edits, f.lastTurn);
+  }
+  /** Sessions indexed before facts existed (or with an older version). */
+  sessionsWithoutFacts(): string[] {
+    return this.db.prepare('SELECT s.id FROM sessions s LEFT JOIN session_facts f ON f.session_id = s.id WHERE f.v IS NULL OR f.v <> ? ORDER BY s.updated_at DESC')
+      .all(FACTS_VERSION).map((r) => String(r.id));
+  }
+  computeFacts(id: string): void {
+    const sess = this.getSession(id);
+    if (sess) this.db.transaction(() => this.writeFacts(sess));
+  }
+  allFacts(): Map<string, SessionFacts> {
+    return new Map(this.db.prepare('SELECT session_id, json FROM session_facts').all().map((r) => [String(r.session_id), JSON.parse(String(r.json)) as SessionFacts]));
+  }
+  /** Sessions that edited a file, by absolute path (case-insensitive where the file system is). */
+  sessionsForFile(file: string): { sessionId: string; edits: number; lastTurn: number }[] {
+    const exact = process.platform === 'linux';
+    return this.db.prepare('SELECT session_id, path, edits, last_turn FROM session_files WHERE key = ?').all(fileKey(file))
+      .filter((r) => !exact || String(r.path) === file)
+      .map((r) => ({ sessionId: String(r.session_id), edits: Number(r.edits), lastTurn: Number(r.last_turn) }));
+  }
+  allFiles(): { sessionId: string; path: string; edits: number }[] {
+    return this.db.prepare('SELECT session_id, path, edits FROM session_files').all().map((r) => ({ sessionId: String(r.session_id), path: String(r.path), edits: Number(r.edits) }));
+  }
+
+  // ---------- prompt library ----------
+  getPrompts(): SavedPrompt[] {
+    return this.db.prepare('SELECT json FROM prompts').all().map((r) => JSON.parse(String(r.json)) as SavedPrompt);
+  }
+  putPrompt(p: SavedPrompt): void {
+    this.db.prepare('INSERT OR REPLACE INTO prompts (id, json) VALUES (?,?)').run(p.id, JSON.stringify(p));
+  }
+  deletePrompt(id: string): void {
+    this.db.prepare('DELETE FROM prompts WHERE id = ?').run(id);
+  }
+  /** Prompts typed identically in several sessions: good candidates for the library. */
+  repeatedPrompts(limit = 12): { text: string; sessions: number }[] {
+    return this.db.prepare(
+      `SELECT text, COUNT(DISTINCT session_id) AS n FROM turns WHERE role = 'user' AND length(text) BETWEEN 20 AND 2000
+       GROUP BY text HAVING n > 1 ORDER BY n DESC, length(text) DESC LIMIT ?`,
+    ).all(limit).map((r) => ({ text: String(r.text), sessions: Number(r.n) }));
+  }
+
+  /** Turns containing one term (FTS prefix match, or LIKE without FTS5). */
+  turnsWithTerm(term: string, limit = 4000): { sessionId: string; idx: number; role: string }[] {
+    const rows = this.db.hasFts5
+      ? this.db.prepare('SELECT t.session_id, t.idx, t.role FROM turns_fts JOIN turns t ON t.id = turns_fts.rowid WHERE turns_fts MATCH ? LIMIT ?').all(`"${term.replace(/"/g, '""')}"*`, limit)
+      : this.db.prepare('SELECT session_id, idx, role FROM turns WHERE text LIKE ? LIMIT ?').all(`%${term}%`, limit);
+    return rows.map((r) => ({ sessionId: String(r.session_id), idx: Number(r.idx), role: String(r.role) }));
+  }
+  turnText(id: string, idx: number): string {
+    return String(this.db.prepare('SELECT text FROM turns WHERE session_id = ? AND idx = ?').get(id, idx)?.text ?? '');
   }
 
   /** Sets a session's title (e.g. the one VS Code shows); true when it changed. */
@@ -104,6 +166,8 @@ export class Repository {
     this.db.transaction(() => {
       this.db.prepare('DELETE FROM turns WHERE session_id = ?').run(id);
       this.db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
+      this.db.prepare('DELETE FROM session_facts WHERE session_id = ?').run(id);
+      this.db.prepare('DELETE FROM session_files WHERE session_id = ?').run(id);
     });
   }
 
@@ -175,7 +239,7 @@ export class Repository {
   }
   clearDerived(): void {
     this.db.transaction(() => {
-      this.db.exec('DELETE FROM turns; DELETE FROM sessions; DELETE FROM parse_state; DELETE FROM warnings;');
+      this.db.exec('DELETE FROM turns; DELETE FROM sessions; DELETE FROM parse_state; DELETE FROM warnings; DELETE FROM session_facts; DELETE FROM session_files;');
       if (this.db.hasFts5) this.db.exec("INSERT INTO turns_fts(turns_fts) VALUES ('rebuild');");
     });
   }
@@ -270,6 +334,9 @@ export class Repository {
     return out;
   }
 }
+
+/** Path as a lookup key: same separators and case whatever the tool wrote. */
+const fileKey = (p: string): string => p.replace(/\\/g, '/').toLowerCase();
 
 /** The opening of the first prompt, shown next to the title ("Title — how the chat began"). */
 function firstPromptOf(sess: NormalizedSession): string | null {

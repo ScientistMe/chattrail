@@ -9,7 +9,7 @@ import * as zlib from 'node:zlib';
 import type { AdapterOptions, DiscoveredFile, SourceAdapter } from '../adapters/adapter';
 import { statFile } from '../adapters/adapter';
 import type { AdapterRegistry } from '../adapters/registry';
-import { matchHostTitles, VsCodeChatTitles } from '../adapters/vscodeChatTitles';
+import { matchHostChats, VsCodeChatTitles } from '../adapters/vscodeChatTitles';
 import { Logger } from '../core/logger';
 import { yieldNow } from '../core/util';
 import type { Repository } from '../storage/repository';
@@ -75,6 +75,24 @@ export class Indexer extends EventEmitter {
     set: (v) => this.repo.setKv('vscode.chatLinks', JSON.stringify(v)),
   });
   private toolTitles = new Map<string, string>();
+  private hostChats = new Map<string, string>();
+  /** VS Code's id of a Copilot agent session, needed to reopen the chat in VS Code. */
+  hostChatId(sessionId: string): string | undefined {
+    return this.hostChats.get(sessionId) ?? this.savedHostChats()[sessionId];
+  }
+  /** kept in the shared DB: only the window that indexes reads VS Code's databases */
+  private savedHostChats(): Record<string, string> {
+    if (Date.now() - this.savedHosts.at < 5000) return this.savedHosts.v; // asked once per tree row
+    let v: Record<string, string> = {};
+    try {
+      v = JSON.parse(this.repo.getKv('vscode.hostChats') ?? '{}');
+    } catch {
+      /* unreadable: no links */
+    }
+    this.savedHosts = { at: Date.now(), v };
+    return v;
+  }
+  private savedHosts: { at: number; v: Record<string, string> } = { at: 0, v: {} };
   private titlesReadAt = 0;
   stats = new Map<string, { files: number; sessions: number; errors: number; lastError?: string; failedFiles?: string[]; unrecognized?: number; lastUnrecognized?: string }>();
 
@@ -139,6 +157,12 @@ export class Indexer extends EventEmitter {
         await this.restoreArchivedOnly();
         if (cfg.archiveEnabled) await this.compressArchive(); // 0.1.x copies were uncompressed
         if (work.some((w) => w.a.id === 'copilot-agent')) await this.refreshToolTitles(true);
+        // sessions indexed by an older version: derive the dashboard facts from the cache, newest first
+        for (const id of this.repo.sessionsWithoutFacts()) {
+          if (signal.aborted) break;
+          this.repo.computeFacts(id);
+          await yieldNow();
+        }
       }
       this.progress = { done: work.length, total: work.length };
       this.emit('progress', this.progress);
@@ -181,7 +205,10 @@ export class Indexer extends EventEmitter {
     try {
       const { chats, links } = await this.chatTitles.read();
       const rows = this.repo.listRows().filter((r) => r.source === 'copilot-agent');
-      this.toolTitles = chats.size ? matchHostTitles(rows, chats, links) : new Map();
+      this.hostChats = matchHostChats(rows, chats, links);
+      this.toolTitles = new Map([...this.hostChats].map(([id, vid]) => [id, chats.get(vid)!.title]));
+      const saved = JSON.stringify(Object.fromEntries(this.hostChats));
+      if (this.hostChats.size && saved !== this.repo.getKv('vscode.hostChats')) this.repo.setKv('vscode.hostChats', saved);
       log.info('vscode chat titles', { chats: chats.size, links: links.size, sessions: rows.length, matched: this.toolTitles.size });
     } catch (e) {
       log.warn('chat titles not readable', { error: (e as Error).message });

@@ -67,6 +67,18 @@ UPDATE sessions SET first_prompt = (
       db.exec('ALTER TABLE sessions ADD COLUMN host_refs TEXT;');
     },
   },
+  {
+    // dashboard facts, edited files (file history) and the prompt library
+    version: 4,
+    up(db) {
+      db.exec(`
+CREATE TABLE session_facts (session_id TEXT PRIMARY KEY, v INT NOT NULL, json TEXT NOT NULL);
+CREATE TABLE session_files (session_id TEXT NOT NULL, key TEXT NOT NULL, path TEXT NOT NULL, edits INT NOT NULL, last_turn INT NOT NULL, PRIMARY KEY (session_id, path));
+CREATE INDEX ix_session_files_key ON session_files(key);
+CREATE TABLE prompts (id TEXT PRIMARY KEY, json TEXT NOT NULL);
+`);
+    },
+  },
 ];
 
 export const LATEST_SCHEMA = MIGRATIONS[MIGRATIONS.length - 1]!.version;

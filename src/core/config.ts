@@ -26,6 +26,14 @@ export const config = {
   get activeSessionWindowMinutes(): number { return c().get('activeSessionWindowMinutes', 120); },
   get workItemPattern(): string { return c().get('workItemPattern', ''); },
   get strategyOrder(): Strategy[] { return c().get('resume.strategyOrder', ['native', 'cli', 'newChatWithContext', 'clipboard']); },
+  /** resume targets never offered, e.g. a CLI the company blocks */
+  get disabledTargets(): string[] { return c().get('resume.disabledTargets', []); },
+  get copilotOpenIn(): 'sidebar' | 'editor' { return c().get('resume.copilotOpenIn', 'sidebar'); },
+  get unfinishedMaxAgeDays(): number { return c().get('unfinished.maxAgeDays', 30); },
+  get similarNotify(): boolean { return c().get('similar.notify', false); },
+  /** per million tokens, by model name (or part of it) */
+  get pricing(): Record<string, { input?: number; output?: number }> { return c().get('costs.prices', {}); },
+  get currency(): string { return c().get('costs.currency', '$'); },
   get autoSend(): boolean { return c().get('resume.autoSend', false); },
   get previewPack(): 'always' | 'cross-tool' | 'never' { return c().get('resume.previewPack', 'cross-tool'); },
   get packProfile(): PackProfile { return c().get('resume.packProfile', 'balanced'); },

@@ -2,6 +2,10 @@
 
 ChatTrail runs **100% locally**. It reads AI tool history files **read-only** and never writes to them (checked by a test that hashes the fixtures before and after indexing).
 
-Network calls: **none** in v0.1. Future opt-in features (embedding model download, Notion, Gist, cloud LLM providers) will be listed here.
+Network calls: **none**, except through an AI model you choose for Compact Session, which ChatTrail reaches through VS Code after asking you. Future opt-in features (embedding model download, Notion, Gist, cloud LLM providers) will be listed here.
+
+The dashboard, recap, unfinished chats, similar chats and file history are computed locally from the index. Copied recaps are redacted. When you resume a Copilot chat, VS Code opens it and may update its own file; ChatTrail does not write to it.
+
+Saved prompts are stored with your tags and notes, in the database and its JSON mirror.
 
 Data written by the extension: `cache.db`, `metadata.json`, `folders.json` (+ backups), `archive/` and `packs/` in the extension's global storage, or in `chattrail.sharedDataDir`. Secrets are redacted from Context Packs sent to another tool or to the clipboard.

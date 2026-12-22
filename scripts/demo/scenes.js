@@ -14,7 +14,11 @@ exports.run = async function run() {
   const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'chattrail');
   const api = await ext.activate();
   const { tree, meta, store, searchPanel } = api._test;
-  for (let i = 0; i < 150 && store.all().length < 12; i++) await sleep(100);
+  for (let i = 0, n = -1, same = 0; i < 300 && same < 15; i++) {
+    same = store.all().length === n && n >= 12 ? same + 1 : 0; // the whole library is indexed
+    n = store.all().length;
+    await sleep(200);
+  }
   const byTitle = (re) => store.all().find((r) => re.test(r.title));
   const ids = {
     rate: byTitle(/rate limiting/i)?.id,
@@ -44,7 +48,7 @@ exports.run = async function run() {
   await exec('workbench.action.closePanel');
   await exec('workbench.view.extension.chattrail');
   await exec('chattrail.sessions.focus');
-  for (let i = 0; i < Number(process.env.DEMO_WIDEN || 6); i++) await exec(process.env.DEMO_WIDEN_CMD || 'workbench.action.increaseViewWidth');
+  for (let i = 0; i < Number(process.env.DEMO_WIDEN || 3); i++) await exec(process.env.DEMO_WIDEN_CMD || 'workbench.action.decreaseViewWidth');
   await resetAll();
   await sleep(2500);
 
@@ -123,13 +127,34 @@ exports.run = async function run() {
       await resetAll();
     },
     async resume() {
+      // a Copilot chat of this very workspace: every target, then the stored chat reopens in the Chat view
+      const id = 'c0b11070-1111-4000-8000-000000000001';
+      const dir = path.join(api._test.storageDir, 'chatSessions');
+      fs.mkdirSync(dir, { recursive: true });
+      const at = Date.now() - 20 * 60_000;
+      const turns = [
+        ['Our webhook handler processes the same event twice. How do I make it idempotent?', 'Store the **event id** with a unique constraint and insert it in the same transaction as the side effect:\n\n```sql\ncreate table processed_events (\n  event_id text primary key,\n  seen_at timestamptz not null default now()\n);\n```\n\nIf the insert conflicts, answer `200` and skip the work.'],
+        ['And for how long should we keep the ids?', 'Longer than the retry window of the sender. If it retries for 3 days, **30 days** is a safe margin; a nightly job can delete older rows.'],
+      ];
+      fs.writeFileSync(path.join(dir, `${id}.jsonl`), JSON.stringify({ kind: 0, v: {
+        version: 3, creationDate: at, customTitle: 'Idempotent webhook handler', initialLocation: 'panel', responderUsername: 'GitHub Copilot', sessionId: id,
+        requests: turns.map(([q, a], i) => ({
+          requestId: `request_${i}`, responseId: `response_${i}`, timestamp: at + i * 120_000, modelId: 'copilot/gpt-5.1',
+          message: { text: q, parts: [{ kind: 'text', text: q, range: { start: 0, endExclusive: q.length }, editorRange: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: q.length + 1 } }] },
+          variableData: { variables: [] }, response: [{ value: a }], result: { metadata: {} }, modelState: { value: 1, completedAt: at + i * 120_000 + 9000 }, followups: [], contentReferences: [], codeCitations: [],
+        })),
+      } }) + '\n');
+      await exec('chattrail.refresh');
+      for (let i = 0; i < 50 && !store.get('copilot:' + id); i++) await sleep(200);
+      await sleep(1200);
       mark('resume.start');
-      await sleep(700);
-      void exec('chattrail.resumeWith', ids.rate);
-      await sleep(3500);
-      await exec('workbench.action.closeQuickOpen');
-      await sleep(500);
+      await sleep(900);
+      void exec('chattrail.resumeWith', 'copilot:' + id);
+      await sleep(3200);
+      await exec('workbench.action.acceptSelectedQuickOpenItem');
+      await sleep(5000);
       mark('resume.end');
+      await exec('workbench.action.closeAuxiliaryBar');
       await resetAll();
     },
     async compact() {
@@ -147,8 +172,68 @@ exports.run = async function run() {
       mark('compact.end');
       await resetAll();
     },
+    async dashboard() {
+      await exec('workbench.action.closeSidebar');
+      const p = await exec('chattrail.openDashboard');
+      await sleep(400);
+      p.panel.webview.html = p.panel.webview.html; // replay the entrance animation inside the recording
+      mark('dashboard.start');
+      await sleep(3600);
+      for (const y of [520, 1040, 1560]) {
+        p.panel.webview.postMessage({ type: 'demoScroll', y });
+        await sleep(2300);
+      }
+      mark('dashboard.end');
+      await exec('workbench.view.extension.chattrail');
+      await resetAll();
+    },
+    async insights() {
+      await exec('workbench.action.closeSidebar');
+      const p = await exec('chattrail.showUnfinished');
+      await sleep(1200);
+      mark('insights.start');
+      await sleep(2600);
+      await exec('chattrail.recap', 'lastWeek');
+      await sleep(2800);
+      await exec('chattrail.findSimilar');
+      await sleep(500);
+      p.show('similar', { text: 'rate limiting with Redis for API clients' });
+      await sleep(3000);
+      await exec('chattrail.fileHistory', vscode.Uri.file('/demo/shop-api/src/middleware/rateLimit.ts'));
+      await sleep(2800);
+      for (const [title, text, tags, favorite] of [
+        ['Security review', 'Review {{file}} as a security engineer. List each problem with its severity, the line, and the smallest fix.', ['review', 'security'], true],
+        ['Tests first', 'Before changing {{module}}, write tests that describe the current behavior. Then make the change.', ['tests'], false],
+        ['Explain a stack trace', 'Explain this error in plain words, then give the most likely cause and how to verify it:\n\n{{stack trace}}', ['debug'], false],
+      ]) meta.savePrompt({ title, text, tags, favorite, uses: favorite ? 12 : 3 });
+      await exec('chattrail.openPrompts');
+      await sleep(3000);
+      mark('insights.end');
+      await exec('workbench.view.extension.chattrail');
+      await resetAll();
+    },
   };
-  for (const [name, fn] of Object.entries(scenes)) if (!ONLY.length || ONLY.includes(name)) await fn();
+  // layout checks, only when asked by name: Italian labels, then a narrow editor
+  const checks = {
+    async layout() {
+      const it = JSON.parse(fs.readFileSync(path.join(ext.extensionPath, 'l10n', 'bundle.l10n.it.json'), 'utf8'));
+      const p = await exec('chattrail.openDashboard');
+      p.panel.webview.html = p.panel.webview.html.replace(/:"((?:[^"\\]|\\.)*)"/g, (all, s) => {
+        const tr = it[JSON.parse(`"${s}"`)];
+        return tr ? ':' + JSON.stringify(tr) : all;
+      });
+      await sleep(2500);
+      mark('layout.start');
+      await sleep(1500);
+      for (const y of [520, 1040, 1560]) { p.panel.webview.postMessage({ type: 'demoScroll', y }); await sleep(1300); }
+      await exec('workbench.action.closeSidebar');
+      p.panel.webview.postMessage({ type: 'demoScroll', y: 0 });
+      await sleep(1500);
+      for (const v of ['unfinished', 'recap', 'similar', 'files', 'prompts']) { p.show(v, {}); await sleep(1300); }
+      mark('layout.end');
+    },
+  };
+  for (const [name, fn] of [...Object.entries(scenes), ...Object.entries(checks).filter(([n]) => ONLY.includes(n))]) if (!ONLY.length || ONLY.includes(name)) await fn();
   // cleanup metadata so a re-run starts clean
   for (const id of Object.values(ids)) if (id) meta.update(id, (m) => Object.assign(m, { favorite: false, tags: [], folderIds: [], status: 'open', compact: undefined }));
   mark('done');

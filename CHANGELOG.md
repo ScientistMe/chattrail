@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0 — 2026-12-23
+Verified on: VS Code 1.130 with synthetic chats in an isolated profile. Not verified yet: reopening Copilot CLI **agent** sessions in the Chat view, and sending a new message in a reopened Copilot chat.
+
+![Dashboard](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/dashboard.gif)
+
+- **Copilot chats reopen in VS Code**: Resume now opens the original Copilot chat in the Chat view (or an editor tab, `chattrail.resume.copilotOpenIn`), without the CLI. A chat of another project opens its folder first. Copilot CLI / agent sessions use the same method, as a preview.
+- **Hide resume targets** you can't use: `chattrail.resume.disabledTargets`, for example `["copilot-cli"]`.
+- **Dashboard**: prompts, active days, chats completed and commands succeeded in gauges; activity per day and tool, busiest hours, a year calendar, type of work, projects, models, files, tokens and optional cost estimates with your own prices. Click a chart to see its chats, or view it as a table. Light, dark and high-contrast themes.
+- **Unfinished chats**: the ones that ended with an error, an interruption, a question for you or steps left to do.
+- **Recap**: what you did with AI today, yesterday or in the week, by project, ready to copy for the stand-up. Secrets are masked.
+- **Already discussed?**: finds older chats on the same topic, from a description, a selection or a session. An optional notification appears when you start a chat on a familiar topic (`chattrail.similar.notify`, off by default).
+- **AI history of a file**: right-click a file to see every chat that edited it.
+- **Prompt library**: save prompts from the reader or the editor, with `{{name}}` parts to fill in, and see the ones you keep retyping. Included in the metadata backup and export.
+- After the update, the figures for existing sessions are computed once in the background.
+
+![Unfinished chats, recap, similar chats, file history, prompt library](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/insights.gif)
+
 ## 0.2.4 — 2026-12-15
 Verified on: VS Code 1.147 with the Copilot CLI agent host — link locations and counts checked on real data (84 of 90 sessions linked directly).
 

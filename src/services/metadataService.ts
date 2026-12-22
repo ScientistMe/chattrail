@@ -4,8 +4,8 @@ import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Logger } from '../core/logger';
-import { emptyMetadata, type Folder, type SessionMetadata } from '../core/model';
-import { debounce, newId } from '../core/util';
+import { emptyMetadata, type Folder, type SavedPrompt, type SessionMetadata } from '../core/model';
+import { debounce, firstLine, newId } from '../core/util';
 import type { Repository } from '../storage/repository';
 
 const log = new Logger('metadata');
@@ -33,11 +33,13 @@ export interface MetadataExport {
   exportedAt: string;
   metadata: SessionMetadata[];
   folders: Folder[];
+  prompts?: SavedPrompt[];
 }
 
 export class MetadataService extends EventEmitter {
   private md = new Map<string, SessionMetadata>();
   private folders = new Map<string, Folder>();
+  private prompts = new Map<string, SavedPrompt>();
   private readonly mirror: () => void;
 
   constructor(private readonly repo: Repository, private readonly dataDir: string, private readonly titleOf: (id: string) => string) {
@@ -48,7 +50,8 @@ export class MetadataService extends EventEmitter {
   load(): void {
     this.md = this.repo.getAllMetadata();
     this.folders = new Map(this.repo.getFolders().map((f) => [f.id, f]));
-    if (this.md.size === 0 && this.folders.size === 0) {
+    this.prompts = new Map(this.repo.getPrompts().map((p) => [p.id, p]));
+    if (this.md.size === 0 && this.folders.size === 0 && this.prompts.size === 0) {
       // DB lost/recreated: rebuild from JSON mirror (TR-DB-020)
       const file = path.join(this.dataDir, 'metadata.json');
       if (fs.existsSync(file)) {
@@ -66,6 +69,7 @@ export class MetadataService extends EventEmitter {
   reloadFromDb(): void {
     this.md = this.repo.getAllMetadata();
     this.folders = new Map(this.repo.getFolders().map((f) => [f.id, f]));
+    this.prompts = new Map(this.repo.getPrompts().map((p) => [p.id, p]));
     this.emit('reloaded');
   }
 
@@ -77,6 +81,7 @@ export class MetadataService extends EventEmitter {
         exportedAt: new Date().toISOString(),
         metadata: [...this.repo.getAllMetadata().values()].sort((x, y) => x.sessionId.localeCompare(y.sessionId)),
         folders: this.repo.getFolders(),
+        prompts: this.repo.getPrompts(),
       };
       atomicWrite(path.join(this.dataDir, 'metadata.json'), JSON.stringify(fromDb, null, 1));
       atomicWrite(path.join(this.dataDir, 'folders.json'), JSON.stringify(fromDb.folders, null, 1), 3);
@@ -219,6 +224,32 @@ export class MetadataService extends EventEmitter {
     });
   }
 
+  // ---------- prompt library ----------
+  getPrompts(): SavedPrompt[] {
+    return [...this.prompts.values()].sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.uses - a.uses || b.updatedAt.localeCompare(a.updatedAt));
+  }
+  savePrompt(p: Partial<SavedPrompt> & { text: string }): SavedPrompt {
+    const now = new Date().toISOString();
+    const cur = p.id ? this.prompts.get(p.id) : undefined;
+    const text = p.text.trim();
+    const next: SavedPrompt = {
+      id: newId(), tags: [], favorite: false, uses: 0, createdAt: now, title: '', ...cur, ...p, text, updatedAt: now,
+    };
+    next.title = next.title.trim() || firstLine(text, 60);
+    next.tags = [...new Set(next.tags.map(normalizeTag).filter(Boolean))];
+    this.prompts.set(next.id, next);
+    this.repo.putPrompt(next);
+    this.mirror();
+    this.emit('prompts');
+    return next;
+  }
+  deletePrompt(id: string): void {
+    this.prompts.delete(id);
+    this.repo.deletePrompt(id);
+    this.mirror();
+    this.emit('prompts');
+  }
+
   // ---------- export / import (round-trip, Fase 3 DoD) ----------
   exportData(): MetadataExport {
     return {
@@ -226,6 +257,7 @@ export class MetadataService extends EventEmitter {
       exportedAt: new Date().toISOString(),
       metadata: [...this.md.values()].sort((a, b) => a.sessionId.localeCompare(b.sessionId)),
       folders: this.getFolders(),
+      prompts: this.getPrompts(),
     };
   }
   /** merge = per-record last-write-wins on updatedAt (TR-DB-011 / FR-SYNC-003). */
@@ -236,6 +268,12 @@ export class MetadataService extends EventEmitter {
       for (const f of data.folders ?? []) {
         this.folders.set(f.id, f);
         this.repo.putFolder(f);
+      }
+      for (const p of data.prompts ?? []) {
+        const cur = this.prompts.get(p.id);
+        if (mode === 'merge' && cur && cur.updatedAt >= p.updatedAt) continue;
+        this.prompts.set(p.id, p);
+        this.repo.putPrompt(p);
       }
       for (const m of data.metadata) {
         const cur = this.md.get(m.sessionId);

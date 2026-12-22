@@ -1,6 +1,6 @@
 # ChatTrail
 
-**Every AI coding chat you ever had, in one sidebar: search it, organize it, resume it.**
+**Every AI coding chat you ever had, in one sidebar: search it, organize it, resume it, learn from it.**
 
 [![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/danieleciattaglia.chattrail.svg?label=VS%20Code%20Marketplace&colorB=0e639c)](https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail)
 [![Installs](https://vsmarketplacebadges.dev/installs-short/danieleciattaglia.chattrail.svg?colorB=0e639c)](https://marketplace.visualstudio.com/items?itemName=danieleciattaglia.chattrail)
@@ -15,6 +15,10 @@ It runs locally, makes no network calls, and **never modifies your AI tools' fil
 
 ![ChatTrail: live search in the sidebar, matching lines under each session, the conversation open at the match](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/still.png)
 
+**New in 0.3**: a [dashboard](#-dashboard-see-how-you-work-with-ai) of your work with AI, and Copilot chats that [reopen right inside VS Code](#️-resume-anywhere).
+
+![ChatTrail dashboard: prompts sent, gauges, activity per day and tool, type of work, busiest hours, a year calendar](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/dashboard.gif)
+
 ---
 
 ## Features at a glance
@@ -25,9 +29,15 @@ It runs locally, makes no network calls, and **never modifies your AI tools' fil
 | 🗂️ **Organize** | Favorites, pins, tags, nested folders, smart folders, status, colors, notes, links |
 | ↕️ **Sort & filter** | Last modified, created, title, length… ascending or descending; filter by tool, status, period |
 | 📖 **Reader** | Rendered Markdown, code you can copy or insert, diffs in the native diff editor, find in session |
+| 📊 **Dashboard** | Activity, tools, models, type of work, busiest hours, tokens and costs, in charts you can click |
+| ⏳ **Unfinished chats** | The chats that stopped halfway, and why |
+| 📅 **Recap** | What you did with AI today or last week, ready to paste for the stand-up |
+| 💡 **Already discussed?** | Finds older chats on the same topic before you ask again |
+| 📄 **AI history of a file** | Every chat that edited a file |
+| 💾 **Prompt library** | Save the prompts that work, with fill-in parts, and reuse them |
 | ▶️ **Resume anywhere** | Reopen in the same tool, in its CLI, or continue in another assistant with a Context Pack |
 | ✨ **Compact** | Turn a huge session into a short briefing (with AI or fully local), continue from it or share it |
-| 🖱️ **Right-click menu** | 25 actions on every session: [see them all](#️-right-click-a-session-everything-it-can-do) |
+| 🖱️ **Right-click menu** | 26 actions on every session: [see them all](#️-right-click-a-session-everything-it-can-do) |
 | 🗄️ **Archive** | A local copy of every session, so chats survive when a tool cleans up its history |
 | 🔒 **Private** | Read-only, offline, no telemetry; secrets are redacted from Context Packs |
 
@@ -37,13 +47,39 @@ It runs locally, makes no network calls, and **never modifies your AI tools' fil
 |---|---|---|---|
 | **Claude Code** (extension and CLI) | ✅ | ✅ native, or `claude --resume` | ✅ |
 | **OpenAI Codex** (CLI and IDE) | ✅ | ✅ `codex resume` | ✅ |
-| **GitHub Copilot Chat** | ✅ | new chat with context | ✅ |
-| **GitHub Copilot CLI / agent sessions** (also VS Code chats run on the Copilot CLI agent) | ✅ | `copilot --resume` | ✅ |
+| **GitHub Copilot Chat** | ✅ | ✅ native, in VS Code's Chat view | ✅ |
+| **GitHub Copilot CLI / agent sessions** (also VS Code chats run on the Copilot CLI agent) | ✅ | in VS Code's Chat view (preview), or `copilot --resume` | ✅ |
 | **Continue** | ✅ | new chat with context | ✅ |
 | **Cline / Roo Code / Kilo Code** | ✅ (preview) | new chat with context | ✅ |
 | Gemini CLI · Aider | — | — | ✅ as resume targets |
 
 ---
+
+## 📊 Dashboard: see how you work with AI
+
+**ChatTrail: Open Dashboard** (or the 📊 button above the sessions) turns your history into a page you will want to look at:
+
+- **Prompts sent**, compared with the previous period, and gauges for active days, chats completed and commands that succeeded;
+- **activity** per day and tool, **when you work** by weekday and hour, and **your year** at a glance;
+- **what you use AI for**: new features, bug fixing, tests, refactoring, questions…
+- top **projects, models, files** and longest chats;
+- **tokens**, and **estimated costs** if you enter your prices (`chattrail.costs.prices`).
+
+Pick the period and the tool, **click a chart to see the chats behind it**, or switch any chart to a table. It follows your light, dark or high-contrast theme.
+
+Everything is computed on your machine. Token counts are estimated for tools that don't record them, and the type of work is recognized from the words in your prompts, so read both as indications.
+
+## 💡 Pick up, recap, reuse
+
+The dashboard has five more pages. Each one also has its own command.
+
+- ⏳ **Unfinished**: chats from the last 30 days that stopped with an error, an interruption, a question for you or steps left to do. Resume one or mark it as done.
+- 📅 **Recap**: what you did today, yesterday, this week or last week, by project, with the files touched. **Copy** it into your stand-up notes; secrets are masked.
+- 💡 **Already discussed?**: describe a problem, or select text and right-click, to find older chats about it. With `chattrail.similar.notify` ChatTrail tells you when you start a chat on a familiar topic.
+- 📄 **File history**: right-click a file → **AI History of This File** to see every chat that edited it.
+- 💾 **Prompts**: save a prompt from the reader, the editor or scratch. Write `{{name}}` where something changes and ChatTrail asks for it when you use the prompt. It also lists the prompts you keep retyping.
+
+![Unfinished chats, weekly recap, similar chats, AI history of a file and the prompt library](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/insights.gif)
 
 ## 🔎 Search as you type
 
@@ -111,15 +147,16 @@ The reader renders the whole session the way you would like to read it:
 
 **Resume** (`Ctrl/Cmd+Alt+R`) picks the best way to continue, and **Resume with…** lets you choose:
 
-- **Native**: reopens the same conversation in its own extension (Claude Code).
+- **Native**: reopens the same conversation where it lives: Claude Code in its extension, **Copilot Chat in VS Code's own Chat view**, no CLI needed. If a Copilot chat belongs to another project, ChatTrail opens that folder first.
+- Reopening Copilot CLI / **agent** sessions in the Chat view is a preview: if it doesn't work for you, [tell us](https://github.com/ScientistMe/chattrail/issues).
 - **CLI**: opens a terminal in the right folder with `claude --resume <id>` or `codex resume <id>`.
 - **Hand over to another assistant**: starts a new chat in Copilot Chat, Claude Code, Codex, Continue, Cline, Gemini CLI or Aider, pre-loaded with a **Context Pack**.
 
 A **Context Pack** is a compact Markdown briefing: goal, decisions, files touched, commands run, open errors, next steps, your notes and the last messages. It fits a token budget, **redacts secrets** (API keys, tokens, passwords), and you can preview it before sending.
 
-You can also resume **from a specific message**, from **selected messages**, or **several sessions together**. The resume commands are declarative recipes you can override in settings, so you don't have to wait for an update when a CLI changes a flag.
+You can also resume **from a specific message**, from **selected messages**, or **several sessions together**. The resume commands are declarative recipes you can override in settings, so you don't have to wait for an update when a CLI changes a flag. Is a tool not allowed at your company? Hide it with `chattrail.resume.disabledTargets`, for example `["copilot-cli"]`.
 
-![Resume with…: every available target, from native resume to a hand-over with context](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/resume.gif)
+![Resume with…: a Copilot chat reopens in VS Code's Chat view with its title and messages](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/resume.gif)
 
 ## ✨ Compact a session
 
@@ -144,6 +181,7 @@ Most of ChatTrail lives in the context menu of a session. Select several session
 | | **Resume From Turn…** | Pick a message; the new chat starts with the context up to that point. Useful to retry from before things went wrong. |
 | | **Copy Resume Command** | Copies `claude --resume <id>`, `codex resume <id>` or `copilot --resume <id>` to paste into any terminal. Shown for sessions with a CLI. |
 | **📖 Open** | **Open Session…** | Opens the conversation in the reader. |
+| | **Find Similar Chats…** | Shows the other chats about the same topic, with a match score. |
 | | **Show Source File** | Reveals the tool's original session file in Finder / Explorer. |
 | **⭐ Mark** | **Toggle Favorite** | Adds it to *Favorites*, at the top of the sidebar. |
 | | **Toggle Pin** | Keeps it on top of its group, whatever the sort order. |
@@ -202,6 +240,11 @@ All commands are in the Command Palette under **ChatTrail:**.
 | `chattrail.resume.strategyOrder` | native → cli → new chat with context → clipboard | Order in which resume strategies are tried |
 | `chattrail.resume.previewPack` | `cross-tool` | Preview the Context Pack before sending it |
 | `chattrail.resume.recipes` | `{}` | Override resume commands |
+| `chattrail.resume.disabledTargets` | `[]` | Resume targets never offered, e.g. `["copilot-cli"]` |
+| `chattrail.resume.copilotOpenIn` | `sidebar` | Reopen Copilot chats in the Chat view or in an `editor` tab |
+| `chattrail.unfinished.maxAgeDays` | `30` | How far back unfinished chats go (`0` = no limit) |
+| `chattrail.similar.notify` | `false` | Tell me when I start a chat on a topic I already discussed |
+| `chattrail.costs.prices` / `.currency` | `{}` / `$` | Your prices per million tokens, for the cost estimate |
 | `chattrail.redaction.patterns` | `[]` | Extra secret patterns to mask |
 | `chattrail.archive.enabled` / `.maxAgeDays` / `.maxSizeMB` | `true` / `0` / `0` | Local archive and its limits |
 | `chattrail.sharedDataDir` | `""` | Share the library between VS Code, Cursor and Windsurf |
@@ -225,7 +268,7 @@ No. Everything stays on your machine.
 
 ## Roadmap
 
-Semantic search, AI-generated titles and summaries, prompt and snippet libraries, per-file history (which chats touched this file?), more tools (Cursor, Windsurf, Gemini CLI, Aider), and export to HTML, Obsidian and Notion. Ideas and bug reports are welcome in [GitHub issues](https://github.com/ScientistMe/chattrail/issues).
+Semantic search, AI-generated titles, a snippet library, more tools (Cursor, Windsurf, Gemini CLI, Aider), and export to HTML, Obsidian and Notion. Ideas and bug reports are welcome in [GitHub issues](https://github.com/ScientistMe/chattrail/issues).
 
 ## Contributing
 
@@ -233,4 +276,4 @@ ChatTrail is open source under the MIT license: [github.com/ScientistMe/chattrai
 
 ---
 
-🇮🇹 **In italiano.** ChatTrail raccoglie in un'unica sidebar le chat di Claude Code, Codex, Copilot (Chat e CLI/agent), Continue e Cline, di tutti i tuoi progetti. Puoi cercarle mentre scrivi, organizzarle con preferiti, tag e cartelle, e riprenderle con un clic, anche in un assistente diverso. Funziona in locale, in sola lettura e senza inviare dati. L'interfaccia è disponibile in italiano.
+🇮🇹 **In italiano.** ChatTrail raccoglie in un'unica sidebar le chat di Claude Code, Codex, Copilot (Chat e CLI/agent), Continue e Cline, di tutti i tuoi progetti. Puoi cercarle mentre scrivi, organizzarle con preferiti, tag e cartelle, e riprenderle con un clic, anche in un assistente diverso; le chat di Copilot si riaprono direttamente in VS Code. Una dashboard mostra come lavori con l'AI, le chat rimaste in sospeso e il riepilogo per lo stand-up. Funziona in locale, in sola lettura e senza inviare dati. L'interfaccia è disponibile in italiano.

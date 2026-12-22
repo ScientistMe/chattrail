@@ -14,6 +14,7 @@ import type { ResumeService } from '../resume/resumeService';
 import { exportMarkdown } from '../services/exportService';
 import { COLORS, relative, shortDateTime } from './format';
 import { registerCompactCommands } from './compactCommands';
+import { registerInsightCommands } from './insightCommands';
 import { ReaderPanel } from './readerPanel';
 import type { SearchPanel } from './searchPanel';
 import type { GroupBy, Node, SessionsTree, SortKey } from './sessionsTree';
@@ -501,6 +502,7 @@ export function registerCommands(d: Deps): void {
     await vscode.window.showTextDocument(doc);
   });
   registerCompactCommands(d, reg, one as (arg?: never) => Promise<string | undefined>);
+  registerInsightCommands(d, reg, one as (arg?: never) => Promise<string | undefined>);
   log.debug('commands registered');
 }
 

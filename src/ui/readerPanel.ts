@@ -25,6 +25,7 @@ const Msg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('deleteAnnotation'), id: z.string() }),
   z.object({ type: z.literal('hideTurns'), indices: z.array(z.number().int()).max(100000) }),
   z.object({ type: z.literal('unhideAll') }),
+  z.object({ type: z.literal('savePrompt'), text: z.string().max(50000) }),
   z.object({ type: z.literal('copy'), text: z.string() }),
   z.object({ type: z.literal('insertCode'), code: z.string() }),
   z.object({ type: z.literal('newFile'), code: z.string(), language: z.string().max(50).optional() }),
@@ -195,6 +196,7 @@ export class ReaderPanel {
       case 'deleteAnnotation': meta.update(id, (m) => (m.annotations = m.annotations.filter((a) => a.id !== msg.id))); break;
       case 'hideTurns': meta.update(id, (m) => (m.removedTurns = [...new Set([...m.removedTurns, ...msg.indices])])); break;
       case 'unhideAll': meta.update(id, (m) => (m.removedTurns = [])); break;
+      case 'savePrompt': await vscode.commands.executeCommand('chattrail.savePrompt', msg.text, id); break;
       case 'copy': await vscode.env.clipboard.writeText(msg.text); vscode.window.setStatusBarMessage(t('Copied'), 2000); break;
       case 'insertCode': {
         const ed = vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors[0];
@@ -265,7 +267,7 @@ function readerStrings(): Record<string, string> {
   return {
     you: t('You'), resume: t('Resume'), resumeWith: t('Resume with…'), resumeFromHere: t('Resume from here'),
     loadMore: t('Load more'), loadAll: t('Load all'), copy: t('Copy'), insert: t('Insert'), newFile: t('Open as file'),
-    bookmark: t('Bookmark'), annotate: t('Annotate'), copyRef: t('Copy reference'), copyTurn: t('Copy turn'), hide: t('Hide turn'),
+    bookmark: t('Bookmark'), annotate: t('Annotate'), copyRef: t('Copy reference'), copyTurn: t('Copy turn'), savePrompt: t('Save to prompt library'), hide: t('Hide turn'),
     select: t('Select turns'), copySelected: t('Copy selected'), hideSelected: t('Hide selected'), exportSelected: t('Export excerpt'),
     packSelected: t('Create Context Pack'), resumeSelected: t('Resume with selected'), cancel: t('Cancel'),
     find: t('Find in session'), wholeWord: t('Whole word'), regex: t('Regex'), results: t('{0} of {1}'),

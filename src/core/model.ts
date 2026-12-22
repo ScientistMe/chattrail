@@ -130,6 +130,21 @@ export interface CompactSummary {
   redactions?: number;
 }
 
+/** A reusable prompt saved by the user. `{{name}}` placeholders are asked for when it is used. */
+export interface SavedPrompt {
+  id: string;
+  title: string;
+  text: string;
+  tags: string[];
+  favorite: boolean;
+  uses: number;
+  lastUsedAt?: string;
+  /** session it was saved from */
+  sessionId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SmartFolderQuery {
   query: string; // quick-filter syntax
 }

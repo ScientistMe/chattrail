@@ -2,7 +2,7 @@
   "name": "chattrail",
   "displayName": "ChatTrail",
   "description": "%ext.desc%",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "publisher": "danieleciattaglia",
   "license": "MIT",
   "author": "Reeo",
@@ -179,6 +179,52 @@
       {
         "command": "chattrail.rebuildIndex",
         "title": "%cmd.rebuildIndex%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.openDashboard",
+        "title": "%cmd.openDashboard%",
+        "category": "ChatTrail",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "chattrail.showUnfinished",
+        "title": "%cmd.showUnfinished%",
+        "category": "ChatTrail",
+        "icon": "$(debug-pause)"
+      },
+      {
+        "command": "chattrail.recap",
+        "title": "%cmd.recap%",
+        "category": "ChatTrail",
+        "icon": "$(calendar)"
+      },
+      {
+        "command": "chattrail.findSimilar",
+        "title": "%cmd.findSimilar%",
+        "category": "ChatTrail",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "chattrail.fileHistory",
+        "title": "%cmd.fileHistory%",
+        "category": "ChatTrail",
+        "icon": "$(history)"
+      },
+      {
+        "command": "chattrail.openPrompts",
+        "title": "%cmd.openPrompts%",
+        "category": "ChatTrail",
+        "icon": "$(library)"
+      },
+      {
+        "command": "chattrail.usePrompt",
+        "title": "%cmd.usePrompt%",
+        "category": "ChatTrail"
+      },
+      {
+        "command": "chattrail.savePrompt",
+        "title": "%cmd.savePrompt%",
         "category": "ChatTrail"
       },
       {
@@ -439,6 +485,11 @@
           "when": "view == chattrail.sessions"
         },
         {
+          "command": "chattrail.openDashboard",
+          "group": "navigation@2",
+          "when": "view == chattrail.sessions"
+        },
+        {
           "command": "chattrail.clearFilters",
           "group": "navigation@3",
           "when": "view == chattrail.sessions && chattrail.filtered"
@@ -486,6 +537,26 @@
         {
           "command": "chattrail.saveSmartFolder",
           "group": "1_view@4",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.showUnfinished",
+          "group": "1_insight@1",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.recap",
+          "group": "1_insight@2",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.findSimilar",
+          "group": "1_insight@3",
+          "when": "view == chattrail.sessions"
+        },
+        {
+          "command": "chattrail.openPrompts",
+          "group": "1_insight@4",
           "when": "view == chattrail.sessions"
         },
         {
@@ -573,6 +644,11 @@
         {
           "command": "chattrail.openSession",
           "group": "2_open@1",
+          "when": "view == chattrail.sessions && viewItem =~ /^session/"
+        },
+        {
+          "command": "chattrail.findSimilar",
+          "group": "2_open@3",
           "when": "view == chattrail.sessions && viewItem =~ /^session/"
         },
         {
@@ -704,6 +780,37 @@
           "command": "chattrail.exportFolder",
           "group": "2_folder@2",
           "when": "view == chattrail.sessions && viewItem =~ /folder|smartFolder/"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "chattrail.fileHistory",
+          "group": "4_timeline@9",
+          "when": "resourceScheme == file && !explorerResourceIsFolder"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "chattrail.fileHistory",
+          "group": "4_timeline@9",
+          "when": "resourceScheme == file"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "chattrail.fileHistory",
+          "group": "z_chattrail@1",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "chattrail.findSimilar",
+          "group": "z_chattrail@2",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "chattrail.savePrompt",
+          "group": "z_chattrail@3",
+          "when": "editorHasSelection"
         }
       ],
       "commandPalette": [
@@ -849,6 +956,40 @@
             "clipboard"
           ],
           "markdownDescription": "%cfg.resume.strategyOrder%"
+        },
+        "chattrail.resume.disabledTargets": {
+          "type": "array",
+          "default": [],
+          "markdownDescription": "%cfg.resume.disabledTargets%"
+        },
+        "chattrail.resume.copilotOpenIn": {
+          "type": "string",
+          "default": "sidebar",
+          "markdownDescription": "%cfg.resume.copilotOpenIn%",
+          "enum": [
+            "sidebar",
+            "editor"
+          ]
+        },
+        "chattrail.unfinished.maxAgeDays": {
+          "type": "number",
+          "default": 30,
+          "markdownDescription": "%cfg.unfinished.maxAgeDays%"
+        },
+        "chattrail.similar.notify": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%cfg.similar.notify%"
+        },
+        "chattrail.costs.prices": {
+          "type": "object",
+          "default": {},
+          "markdownDescription": "%cfg.costs.prices%"
+        },
+        "chattrail.costs.currency": {
+          "type": "string",
+          "default": "$",
+          "markdownDescription": "%cfg.costs.currency%"
         },
         "chattrail.resume.autoSend": {
           "type": "boolean",
