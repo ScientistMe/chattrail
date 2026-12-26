@@ -478,5 +478,11 @@
   "The original was deleted by the tool; showing the archived copy.": "L'original a été supprimé par l'outil ; la copie archivée est affichée.",
   "A folder cannot be moved inside itself.": "Un dossier ne peut pas être déplacé dans lui-même.",
   "Reload window": "Recharger la fenêtre",
-  "The language of ChatTrail changed. Reload the window to apply it.": "La langue de ChatTrail a changé. Rechargez la fenêtre pour l'appliquer."
+  "The language of ChatTrail changed. Reload the window to apply it.": "La langue de ChatTrail a changé. Rechargez la fenêtre pour l'appliquer.",
+  "Restore and reopen": "Restaurer et rouvrir",
+  "New chat with context": "Nouveau chat avec contexte",
+  "ChatTrail kept a complete copy. Only the missing file is put back in the folder of Claude Code: nothing is overwritten.": "ChatTrail en a conservé une copie complète. Seul le fichier manquant est remis dans le dossier de Claude Code : rien n'est écrasé.",
+  "The folder of this chat no longer exists: it will be reopened in \"{0}\".": "Le dossier de ce chat n'existe plus : il sera rouvert dans « {0} ».",
+  "Claude Code deleted this chat. Restore it?": "Claude Code a supprimé ce chat. Le restaurer ?",
+  "The chat could not be restored: {0}": "Impossible de restaurer le chat : {0}"
 }

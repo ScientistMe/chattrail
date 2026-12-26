@@ -263,6 +263,11 @@ export class Indexer extends EventEmitter {
       return {};
     }
   }
+  /** Where the archived copy of a session is and where its original was. */
+  archived(sessionId: string): { archivePath: string; originalPath: string } | undefined {
+    const e = this.archiveIndex()[sessionId];
+    return e && fs.existsSync(e.archivePath) ? e : undefined;
+  }
   private saveArchiveIndex(idx: Record<string, ArchiveEntry>): void {
     this.repo.setKv('archive.index', JSON.stringify(idx));
   }

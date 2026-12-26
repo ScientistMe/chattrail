@@ -152,3 +152,16 @@ Scelte utente: riassunto **AI + fallback senza AI**; usi: continuare da riassunt
 - ⏳ Tipo di lavoro, chat in sospeso (frasi come "prossimi passi") e parole ignorate nelle chat simili: regole solo in inglese e italiano, da estendere alle altre lingue.
 - ⏳ Descrizione Marketplace (README) solo in inglese, con un riassunto in italiano.
 - ✅ **v0.3.0 pubblicata il 2026-12-23** (Marketplace, Open VSX, GitHub Release). Il primo tentativo è fallito perché Azure DevOps non era disponibile: basta `gh run rerun <id> --failed`.
+
+## Resume Claude (segnalazione utente 2026-12-26)
+- ✅ Riprendi apriva il Context Pack `.md` invece della chat: Claude Code aveva cancellato l'originale (pulizia dopo 30 giorni) → ripristino dall'archivio con conferma (eccezione a NFR-SEC-001 decisa dall'utente)
+- ✅ "Nuova chat con contesto" in errore con Claude 2.1.358 (`null` come id) · ✅ rispetta sidebar/scheda e non cambia più `claudeCode.preferredLocation` · ✅ "Apri qui" tolto per l'estensione Claude (cerca solo nel progetto aperto)
+- ✅ Verifiche: 69 unit, 51 passi di integrazione su VS Code 1.130 e 1.151, prova con la vera estensione Claude in profilo isolato
+- ✅ Ripristino confermato dall'utente su una chat vera (2026-12-26) · ❓ invio di un nuovo messaggio dopo il ripristino: non confermato esplicitamente
+- ⏳ Chat Claude ancora presente ma con cartella di progetto spostata o eliminata: Claude non la trova dalla cartella aperta
+
+## Proposte 2026-12-26 (ordine concordato, da iniziare)
+Vincolo: niente server MCP (bloccati nell'azienda dell'utente); ChatTrail non chiama un'AI propria.
+- 🔄 1 · Memoria condivisa (con cartelle e file del progetto scelti dall'utente, `chattrail.memory.folders`; `.chattrail/decisions` sempre inclusa; percorsi fuori dal progetto solo dalle impostazioni personali; Markdown e testo): pulsante "Chiedi con memoria" + strumento per Copilot (`lm.registerTool`; blocco aziendale separato: `chat.extensionTools.enabled`)
+- ⏳ 2 · "Perché questo codice è così?" · ⏳ 3 · Regole dalle correzioni ripetute · ⏳ 4 · Descrizione PR dalle chat
+- ⏳ 5 · Memoria del team in `.chattrail/decisions/`, con rimando nei file di istruzioni

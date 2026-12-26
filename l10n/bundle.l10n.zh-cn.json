@@ -478,5 +478,11 @@
   "The original was deleted by the tool; showing the archived copy.": "原始会话已被工具删除；正在显示存档副本。",
   "A folder cannot be moved inside itself.": "文件夹不能移动到自身内部。",
   "Reload window": "重新加载窗口",
-  "The language of ChatTrail changed. Reload the window to apply it.": "ChatTrail 的语言已更改。请重新加载窗口以应用。"
+  "The language of ChatTrail changed. Reload the window to apply it.": "ChatTrail 的语言已更改。请重新加载窗口以应用。",
+  "Restore and reopen": "恢复并重新打开",
+  "New chat with context": "带上下文的新聊天",
+  "ChatTrail kept a complete copy. Only the missing file is put back in the folder of Claude Code: nothing is overwritten.": "ChatTrail 保留了完整副本。只会把缺失的文件放回 Claude Code 的文件夹，不会覆盖任何内容。",
+  "The folder of this chat no longer exists: it will be reopened in \"{0}\".": "此聊天的文件夹已不存在：将在“{0}”中重新打开。",
+  "Claude Code deleted this chat. Restore it?": "Claude Code 已删除此聊天。要恢复吗？",
+  "The chat could not be restored: {0}": "无法恢复聊天：{0}"
 }

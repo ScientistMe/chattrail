@@ -229,7 +229,7 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<ChatTrailA
     search: (q) => search.search(q),
     onDidIndexSession: onIndexed.event,
     // internals for the integration suite only (never part of the public API contract)
-    ...(process.env.CHATTRAIL_TEST === '1' ? { _test: { tree, view, meta, store, repo, searchPanel, resume, storageDir: ctx.storageUri && path.dirname(ctx.storageUri.fsPath) } } : {}),
+    ...(process.env.CHATTRAIL_TEST === '1' ? { _test: { tree, view, meta, store, repo, indexer, searchPanel, resume, storageDir: ctx.storageUri && path.dirname(ctx.storageUri.fsPath) } } : {}),
   } as ChatTrailApi;
 }
 

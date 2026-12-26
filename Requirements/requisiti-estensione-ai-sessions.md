@@ -1007,7 +1007,7 @@ Prefisso `vault.`. Tutti con descrizione i18n, scope adeguato (`application` per
 | NFR-PERF-007 | Resume nativo/CLI: azione completata < 3 s; Context Pack senza LLM < 1 s, con LLM < 30 s con progress e annullamento |
 
 ### 13.2 Sicurezza e privacy
-- **NFR-SEC-001** (MUST) Nessuna scrittura nei file/DB delle sorgenti. Test automatico: suite di integrazione che verifica hash dei fixture prima/dopo.
+- **NFR-SEC-001** (MUST) Nessuna scrittura nei file/DB delle sorgenti. Test automatico: suite di integrazione che verifica hash dei fixture prima/dopo. *Eccezione decisa il 2026-12-26:* ripristino di una chat cancellata da Claude Code, solo dopo conferma esplicita, aggiungendo il file mancante e senza mai sovrascrivere (`src/resume/restore.ts`).
 - **NFR-SEC-002** (MUST) Nessuna chiamata di rete salvo: download modello embedding, Notion, Gist, provider LLM cloud, controllo aggiornamenti (se implementato) — tutti opt-in o su azione esplicita, tutti elencati in `docs/privacy.md`. Test che intercetta `http/https/net` e fallisce su chiamate non previste.
 - **NFR-SEC-003** (MUST) Segreti solo in `SecretStorage`; mai in setting, log, export.
 - **NFR-SEC-004** (MUST) Webview: CSP restrittiva, sanificazione HTML, nessun `eval`, messaggi webview↔host validati con zod e whitelist di comandi.

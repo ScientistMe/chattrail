@@ -11,7 +11,7 @@ You solved that bug with Claude Code last Tuesday. Or was it Codex? Copilot Chat
 
 ChatTrail indexes the chat history of **Claude Code, OpenAI Codex, GitHub Copilot (Chat and CLI agent), Continue, Cline, Roo Code and Kilo Code**, across all your projects, into one library you can search as you type, organize like bookmarks, and **resume with one click**. You can resume in the tool that created the chat, or hand the conversation over to a different assistant.
 
-It runs locally, makes no network calls, and **never modifies your AI tools' files**.
+It runs locally, makes no network calls, and **never modifies your AI tools' files**. Only if you confirm it, it can put back a Claude chat that Claude Code deleted.
 
 ![ChatTrail: live search in the sidebar, matching lines under each session, the conversation open at the match](https://raw.githubusercontent.com/ScientistMe/chattrail/main/media/demo/still.png)
 
@@ -221,7 +221,7 @@ Menus, command names and settings always use the language of VS Code. VS Code ha
 
 ## 🔒 Privacy
 
-- **Read-only**: ChatTrail never writes to your AI tools' files.
+- **Read-only**: ChatTrail never changes your AI tools' files. One exception, only after you confirm it each time: it can put back the file of a chat that Claude Code deleted. It never overwrites a file.
 - **Offline**: no network calls and no telemetry. The search index lives in VS Code's extension storage.
 - **Redaction**: secrets (API keys, tokens, passwords) are masked in every Context Pack handed to another assistant. Markdown exports are a faithful copy of the conversation, so review them before sharing.
 

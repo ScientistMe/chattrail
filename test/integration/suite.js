@@ -517,6 +517,48 @@ exports.run = async function run() {
     await exec('chattrail.compactArchive');
   });
 
+  // ---- Claude: reopen, and restore a chat Claude deleted ----
+  await step('claude chat deleted by the tool is restored after a confirmation and reopened', async () => {
+    const cfg = vscode.workspace.getConfiguration('chattrail');
+    const calls = [];
+    const fake = vscode.commands.registerCommand('claude-vscode.editor.open', (...a) => void calls.push(a));
+    const resume = api._test.resume;
+    const sid = 'claude:99999999-aaaa-bbbb-cccc-000000000009';
+    const projects = path.join(process.env.CLAUDE_CONFIG_DIR, 'projects');
+    const file = path.join(projects, process.env.CHATTRAIL_IT_WS.replace(/[^A-Za-z0-9]/g, '-'), '99999999-aaaa-bbbb-cccc-000000000009.jsonl');
+    const last = () => meta.get(sid).resumeHistory.at(-1);
+    try {
+      await cfg.update('resume.recipes', { 'claude-ext': { requiresExtension: '' } }, vscode.ConfigurationTarget.Global);
+      // no editor tab changes here, as when Claude opens in the side bar: it must still count as done
+      await exec('chattrail.resume', sid);
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0][0], '99999999-aaaa-bbbb-cccc-000000000009');
+      assert.ok(!calls[0].includes(null), 'null makes the real command throw: ' + JSON.stringify(calls[0]));
+      assert.deepStrictEqual(calls[0][5], { programmatic: 'honor-preferred-location' });
+      assert.ok(last().ok && last().strategy === 'native', JSON.stringify(last()));
+
+      const before = fs.readFileSync(file, 'utf8');
+      fs.rmSync(file);
+      await api._test.indexer.reindexPath('claude', file);
+      assert.ok(api._test.repo.getRow(sid).flags.isArchivedOnly, 'archived copy only');
+      let asked = 0;
+      resume.askRestore = async () => void asked++; // dismissed
+      await exec('chattrail.resume', sid);
+      assert.ok(asked === 1 && calls.length === 1 && !fs.existsSync(file), 'nothing happens without a yes');
+      resume.askRestore = async (_detail, yes) => (asked++, yes);
+      await exec('chattrail.resume', sid);
+      assert.strictEqual(asked, 2);
+      assert.strictEqual(fs.readFileSync(file, 'utf8'), before, 'identical file');
+      assert.ok(!api._test.repo.getRow(sid).flags.isArchivedOnly, 'no longer archived only');
+      assert.strictEqual(calls.length, 2);
+      assert.ok(last().ok && last().strategy === 'native', JSON.stringify(last()));
+    } finally {
+      delete resume.askRestore;
+      fake.dispose();
+      await cfg.update('resume.recipes', undefined, vscode.ConfigurationTarget.Global);
+    }
+  });
+
   // ---- native resume of a Copilot chat (FR-RES-001) ----
   const chatTab = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.label === 'Synthetic regex chat');
   await step('Copilot chat: reopened by address, moved to the sidebar', async () => {

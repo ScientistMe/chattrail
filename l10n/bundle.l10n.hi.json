@@ -478,5 +478,11 @@
   "The original was deleted by the tool; showing the archived copy.": "मूल सत्र को टूल ने हटा दिया है; संग्रहित प्रति दिखाई जा रही है।",
   "A folder cannot be moved inside itself.": "फ़ोल्डर को उसी के अंदर नहीं ले जाया जा सकता।",
   "Reload window": "विंडो फिर से लोड करें",
-  "The language of ChatTrail changed. Reload the window to apply it.": "ChatTrail की भाषा बदल गई है। लागू करने के लिए विंडो फिर से लोड करें।"
+  "The language of ChatTrail changed. Reload the window to apply it.": "ChatTrail की भाषा बदल गई है। लागू करने के लिए विंडो फिर से लोड करें।",
+  "Restore and reopen": "पुनर्स्थापित करें और फिर खोलें",
+  "New chat with context": "संदर्भ के साथ नई चैट",
+  "ChatTrail kept a complete copy. Only the missing file is put back in the folder of Claude Code: nothing is overwritten.": "ChatTrail ने पूरी प्रति रखी है। Claude Code के फ़ोल्डर में केवल गायब फ़ाइल वापस रखी जाती है: कुछ भी अधिलेखित नहीं होता।",
+  "The folder of this chat no longer exists: it will be reopened in \"{0}\".": "इस चैट का फ़ोल्डर अब मौजूद नहीं है: इसे \"{0}\" में फिर से खोला जाएगा।",
+  "Claude Code deleted this chat. Restore it?": "Claude Code ने यह चैट हटा दी है। पुनर्स्थापित करें?",
+  "The chat could not be restored: {0}": "चैट पुनर्स्थापित नहीं की जा सकी: {0}"
 }

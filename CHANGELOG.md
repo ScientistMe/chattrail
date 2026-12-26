@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 — 2026-12-26
+Verified on: Claude Code 2.1.358, VS Code 1.130 and 1.151, with synthetic data. Not verified yet: sending a new message in a restored Claude chat.
+
+- **Reopen Claude chats that Claude Code deleted**: Claude Code removes old chats (after 30 days by default). Resume now offers to put ChatTrail's archived copy back and reopen the real chat, instead of silently continuing from a summary. It asks every time, adds only the missing file and never overwrites anything.
+- Resumed Claude chats open where you prefer them, side bar or tab (`claudeCode.preferredLocation`), and ChatTrail no longer resets that setting.
+- Fixed: "New chat with context" failed with recent versions of the Claude Code extension.
+- Fixed: a Claude chat reopened in the side bar, or already open, could be taken for a failure.
+- A Claude chat of another project now opens in its own folder: Claude cannot find it from a different one.
+
 ## 0.4.0 — 2026-12-23
 Verified on: VS Code 1.151 and 1.130 (full integration suite on both, synthetic data). Not verified yet: reopening Copilot CLI **agent** sessions in the Chat view, and sending a new message in a reopened Copilot chat.
 

@@ -1,5 +1,8 @@
 // FR-RES-020/021 declarative command recipes. Users override/extend via `chattrail.resume.recipes`.
 // Verified 2026-12-11: anthropic.claude-code 2.1.345 registers `claude-vscode.editor.open(sessionId?, initialPrompt?, viewColumn?)`.
+// Re-checked 2026-12-26 on 2.1.358: a null session id throws (pass undefined), and without the 6th argument
+// `{programmatic: 'honor-preferred-location'}` the command always opens a tab AND resets the user's
+// `claudeCode.preferredLocation` to "panel". Claude finds a chat only from the project folder it belongs to.
 // claude CLI: `--resume <id>`, `--fork-session`. Others: [VERIFICARE] (see docs/adapters/*.md).
 
 export interface CommandSpec {
@@ -20,6 +23,8 @@ export interface Recipe {
   native?: CommandSpec;
   /** the sources are chats stored by VS Code itself: native resume reopens them by address (vscodeChat.ts) */
   nativeChat?: boolean;
+  /** the native command finds the session only in a window with the session's folder open */
+  onlyInItsFolder?: boolean;
   cli?: CliSpec;
   newChatWithContext?: CommandSpec;
   newChatCli?: CliSpec;
@@ -27,7 +32,8 @@ export interface Recipe {
   acceptsAttachments?: boolean;
   /** how the pack is referenced in prompts */
   fileRefPrefix?: string;
-  verify?: { timeoutMs: number };
+  /** `tab: false`: do not expect a new or changed editor tab */
+  verify?: { timeoutMs: number; tab?: boolean };
 }
 
 export const BUILTIN_RECIPES: Record<string, Recipe> = {
@@ -35,11 +41,13 @@ export const BUILTIN_RECIPES: Record<string, Recipe> = {
     label: 'Claude Code (extension)',
     sources: ['claude'],
     requiresExtension: 'anthropic.claude-code',
-    native: { command: 'claude-vscode.editor.open', args: ['${sourceSessionId}'] },
-    newChatWithContext: { command: 'claude-vscode.editor.open', args: [null, '${instruction} @${packPath}'] },
+    native: { command: 'claude-vscode.editor.open', args: ['${sourceSessionId}', null, null, null, null, { programmatic: 'honor-preferred-location' }] },
+    onlyInItsFolder: true,
+    newChatWithContext: { command: 'claude-vscode.editor.open', args: [null, '${instruction} @${packPath}', null, null, null, { programmatic: 'honor-preferred-location' }] },
     fileRefPrefix: '@',
     acceptsAttachments: true,
-    verify: { timeoutMs: 5000 },
+    // the chat may open in the side bar or be open already: no tab changes, so only an error counts as a failure
+    verify: { timeoutMs: 10_000, tab: false },
   },
   'claude-cli': {
     label: 'Claude Code (CLI)',

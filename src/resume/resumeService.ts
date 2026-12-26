@@ -13,6 +13,7 @@ import type { Repository } from '../storage/repository';
 import { buildContextPack, type PackInput, type PackStrings } from './contextPack';
 import { chatAddress, type ChatAddress } from './vscodeChat';
 import { commandLine, mergeRecipes, type Recipe, type ShellKind, substitute, type Vars } from './recipes';
+import { restoreTarget, restoreTranscript } from './restore';
 import { locale, t } from '../ui/l10n';
 
 const log = new Logger('resume');
@@ -157,6 +158,8 @@ export class ResumeService {
   options(s: NormalizedSession | { id?: string; source: string; flags: { isArchivedOnly: boolean }; workspace?: { path: string } }): TargetOption[] {
     const out: TargetOption[] = [];
     const trusted = vscode.workspace.isTrusted;
+    // a chat deleted by Claude can be put back from the archive (its row then points to the archived copy)
+    const gone = s.flags.isArchivedOnly && !(s.source === 'claude' && 'sourceFile' in s && fs.existsSync(s.sourceFile));
     const off = new Set(config.disabledTargets);
     for (const [id, r] of Object.entries(this.recipes())) {
       if (off.has(id)) continue;
@@ -166,15 +169,15 @@ export class ResumeService {
       const extReason = r.requiresExtension ? t('Install the extension {0}', r.requiresExtension) : undefined;
       const binReason = r.binary ? t('CLI `{0}` not found in PATH (set chattrail.resume.cliPaths)', r.binary[0]!) : undefined;
       if (same && r.native) {
-        const reason = s.flags.isArchivedOnly ? t('The original session was deleted by the tool (archived copy only)') : !extOk ? extReason : undefined;
+        const reason = gone ? t('The original session was deleted by the tool (archived copy only)') : !extOk ? extReason : undefined;
         out.push({ targetId: id, strategy: 'native', label: t('{0} — reopen this session', r.label), group: 'same', available: !reason, reason });
       }
       if (same && r.nativeChat) {
-        const reason = s.flags.isArchivedOnly ? t('The original session was deleted by the tool (archived copy only)') : this.lookupChat(s).reason; // VS Code itself opens it: no extension needed
+        const reason = gone ? t('The original session was deleted by the tool (archived copy only)') : this.lookupChat(s).reason; // VS Code itself opens it: no extension needed
         out.push({ targetId: id, strategy: 'native', label: t('{0} — reopen this session', r.label), group: 'same', available: !reason, reason });
       }
       if (same && r.cli) {
-        const reason = s.flags.isArchivedOnly ? t('The original session was deleted by the tool (archived copy only)') : !trusted ? t('Disabled in untrusted workspaces') : !bin ? binReason : undefined;
+        const reason = gone ? t('The original session was deleted by the tool (archived copy only)') : !trusted ? t('Disabled in untrusted workspaces') : !bin ? binReason : undefined;
         out.push({ targetId: id, strategy: 'cli', label: t('{0} — resume in terminal', r.label), group: 'same', available: !reason, reason });
       }
       if (r.newChatWithContext) {
@@ -276,6 +279,20 @@ export class ResumeService {
     } else chosen = this.bestOption(session);
     if (!chosen) return;
 
+    if (row.flags.isArchivedOnly && row.source === 'claude' && (chosen.strategy === 'native' || chosen.strategy === 'cli')) {
+      const done = await this.restoreDeleted(row);
+      if (done === 'cancelled') return;
+      if (done === 'context') {
+        const ctx = all.find((x) => x.strategy === 'newChatWithContext' && x.group === 'same' && x.available) ?? all.find((x) => x.strategy === 'clipboard')!;
+        await this.execute(sessionId, ctx, o, all);
+        return;
+      }
+      if (done === 'restoredHere') {
+        await this.execute(sessionId, chosen, o, all);
+        return;
+      }
+    }
+
     // Copilot Chat loads a chat only in the window of the workspace it belongs to
     const addr = chosen.strategy === 'native' && this.recipes()[chosen.targetId]?.nativeChat ? this.lookupChat(row).address : undefined;
     if (addr && !this.chatIsHere(addr)) {
@@ -293,8 +310,7 @@ export class ResumeService {
         const pick = await vscode.window.showInformationMessage(
           t('This session belongs to "{0}", which is not open in this window.', row.workspace.name),
           { modal: true },
-          here,
-          win,
+          ...(chosen.strategy === 'native' && this.recipes()[chosen.targetId]?.onlyInItsFolder ? [win] : [here, win]),
         );
         if (!pick) return;
         if (pick === win) {
@@ -305,6 +321,37 @@ export class ResumeService {
       }
     }
     await this.execute(sessionId, chosen, o, all);
+  }
+
+  /** separate method: the integration tests answer in its place */
+  private askRestore(detail: string, ...actions: string[]): Thenable<string | undefined> {
+    return vscode.window.showWarningMessage(t('Claude Code deleted this chat. Restore it?'), { modal: true, detail }, ...actions);
+  }
+
+  /** Claude Code deletes old chats: offer to put the archived copy back, so that Claude can reopen it. Asks every time. */
+  private async restoreDeleted(row: SessionRow): Promise<'restored' | 'restoredHere' | 'context' | 'cancelled'> {
+    const copy = this.indexer.archived(row.id);
+    const folderExists = !!row.workspace?.path && fs.existsSync(row.workspace.path);
+    const here = vscode.workspace.workspaceFolders?.[0];
+    const target = copy && (folderExists ? copy.originalPath : here && restoreTarget(copy.originalPath, here.uri.fsPath));
+    if (!copy || !target) return 'context';
+    const restore = t('Restore and reopen');
+    const context = t('New chat with context');
+    const detail = [t('ChatTrail kept a complete copy. Only the missing file is put back in the folder of Claude Code: nothing is overwritten.')];
+    if (!folderExists) detail.push(t('The folder of this chat no longer exists: it will be reopened in "{0}".', here!.name));
+    const pick = await this.askRestore(detail.join('\n\n'), restore, context);
+    if (!pick) return 'cancelled';
+    if (pick === context) return 'context';
+    try {
+      const added = await restoreTranscript(copy.archivePath, target);
+      await this.indexer.reindexPath('claude', target);
+      log.info('deleted chat restored', { sessionId: row.id, added, folderExists });
+      return folderExists ? 'restored' : 'restoredHere';
+    } catch (e) {
+      log.warn('restore failed', { sessionId: row.id, error: (e as Error).message });
+      void vscode.window.showErrorMessage(t('The chat could not be restored: {0}', (e as Error).message));
+      return 'cancelled';
+    }
   }
 
   /** Called on activation: run a resume scheduled by a previous window (FR-RES-004). */
@@ -474,8 +521,8 @@ export class ResumeService {
     if (opt.strategy === 'native' && recipe?.nativeChat) return this.openStoredChat(sessionId);
     if (opt.strategy === 'native' && recipe?.native) {
       const spec = substitute(recipe.native, this.vars(row));
-      const args = spec.args.map((a) => (a === '' ? undefined : a));
-      return this.runVerified(() => vscode.commands.executeCommand(spec.command, ...args), recipe.verify?.timeoutMs ?? 5000);
+      const args = spec.args.map((a) => (a === '' || a === null ? undefined : a));
+      return this.runVerified(() => vscode.commands.executeCommand(spec.command, ...args), recipe.verify?.timeoutMs ?? 5000, recipe.verify?.tab !== false);
     }
     if (opt.strategy === 'cli' && recipe?.cli) {
       const spec = substitute(o.fork && recipe.forkCli ? recipe.forkCli : recipe.cli, this.vars(row));
@@ -509,7 +556,7 @@ export class ResumeService {
     this.watchChild(sessionId, file, pack.marker, o);
     if (recipe?.newChatWithContext) {
       const spec = substitute(recipe.newChatWithContext, vars);
-      const args = spec.args.map((a) => (a === '' ? undefined : a));
+      const args = spec.args.map((a) => (a === '' || a === null ? undefined : a));
       if (!recipe.newChatWithContext.args.length) {
         // target has no prefill API: clipboard + focus (documented fallback)
         await vscode.env.clipboard.writeText(pack.markdown);
@@ -528,13 +575,14 @@ export class ResumeService {
   }
 
   /** FR-RES-005: success if a new tab/webview appears (or active tab changes) within the timeout. */
-  private async runVerified(fn: () => Thenable<unknown>, timeoutMs: number): Promise<boolean> {
+  private async runVerified(fn: () => Thenable<unknown>, timeoutMs: number, expectTab = true): Promise<boolean> {
     const before = new Set(vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((x) => x.label + String(g.viewColumn))));
     const activeBefore = vscode.window.tabGroups.activeTabGroup.activeTab?.label;
     let changed = false;
     const sub = vscode.window.tabGroups.onDidChangeTabs(() => (changed = true));
     try {
       await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs))]);
+      if (!expectTab) return true;
       const deadline = Date.now() + Math.min(timeoutMs, 3000);
       while (!changed && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
       const after = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((x) => x.label + String(g.viewColumn)));

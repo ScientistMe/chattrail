@@ -478,5 +478,11 @@
   "edits": "modifiche",
   "mostly {0}": "soprattutto {0}",
   "Reload window": "Ricarica finestra",
-  "The language of ChatTrail changed. Reload the window to apply it.": "La lingua di ChatTrail è cambiata. Ricarica la finestra per applicarla."
+  "The language of ChatTrail changed. Reload the window to apply it.": "La lingua di ChatTrail è cambiata. Ricarica la finestra per applicarla.",
+  "Restore and reopen": "Ripristina e riapri",
+  "New chat with context": "Nuova chat con contesto",
+  "ChatTrail kept a complete copy. Only the missing file is put back in the folder of Claude Code: nothing is overwritten.": "ChatTrail ne ha conservato una copia completa. Viene rimesso solo il file mancante nella cartella di Claude Code: nulla viene sovrascritto.",
+  "The folder of this chat no longer exists: it will be reopened in \"{0}\".": "La cartella di questa chat non esiste più: verrà riaperta in \"{0}\".",
+  "Claude Code deleted this chat. Restore it?": "Claude Code ha cancellato questa chat. Ripristinarla?",
+  "The chat could not be restored: {0}": "Impossibile ripristinare la chat: {0}"
 }
